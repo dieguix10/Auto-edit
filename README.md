@@ -6,13 +6,13 @@ Las decisiones técnicas y el plan por fases están en [docs/ARQUITECTURA.md](do
 
 ## Publicarla como web
 
-Hay dos formas. En las dos, el repositorio tiene que ser público si tu cuenta de GitHub es gratuita. Es público el código, no tus vídeos: se procesan en el móvil y no se suben.
+Cada cambio en `main` se comprueba, se compila y se guarda en la rama `gh-pages`, que es la que sirve GitHub Pages. No hay que hacer nada más. Si algún día no se publica, en **Settings › Pages** debe estar **Deploy from a branch**, rama `gh-pages`, carpeta `/ (root)`.
 
-**Desde el móvil, sin ordenador.** `autocut-web.zip` trae la web ya compilada en archivos sueltos (es lo que genera `npm run build:flat`). Descomprímelo y sube todos los archivos a un repositorio. Después, en **Settings › Pages**, elige **Deploy from a branch**, rama `main`, carpeta `/ (root)`.
+Con una cuenta gratuita, el repositorio tiene que ser público. Es público el código, no tus vídeos: se procesan en el móvil y no se suben.
 
-**Con el código completo.** El repositorio se publica solo cada vez que cambia `main`. En **Settings › Pages › Source** elige **GitHub Actions**; solo hace falta una vez. No uses las dos formas en el mismo repositorio.
+Para publicarla en otro sitio, `npm run build:flat` deja en `dist-flat/` la web en archivos sueltos, que funciona en cualquier dirección.
 
-La dirección es `https://TU-USUARIO.github.io/NOMBRE-DEL-REPOSITORIO/`. Para tenerla como app: en iPhone, Safari › Compartir › **Añadir a pantalla de inicio**; en Android, Chrome › menú › **Añadir a pantalla de inicio**.
+La dirección es <https://dieguix10.github.io/Auto-edit/>. Para tenerla como app: en iPhone, Safari › Compartir › **Añadir a pantalla de inicio**; en Android, Chrome › menú › **Añadir a pantalla de inicio**.
 
 Los proyectos se guardan en ese móvil. Si borras la app o los datos del navegador, se pierden.
 

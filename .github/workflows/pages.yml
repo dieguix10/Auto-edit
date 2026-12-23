@@ -5,10 +5,9 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# Solo para actualizar la rama gh-pages, que es la que sirve GitHub Pages.
 permissions:
-  contents: read
-  pages: write
-  id-token: write
+  contents: write
 
 concurrency:
   group: pages
@@ -17,9 +16,6 @@ concurrency:
 jobs:
   web:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -31,14 +27,19 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
-      - id: pages
-        uses: actions/configure-pages@v6
-      - run: npm run build:web
+      - run: npm run build:flat
         env:
-          BASE_URL: ${{ steps.pages.outputs.base_path }}
           EXPO_NO_TELEMETRY: 1
-      - uses: actions/upload-pages-artifact@v5
-        with:
-          path: dist
-      - id: deploy
-        uses: actions/deploy-pages@v5
+      - name: Actualizar la rama gh-pages
+        run: |
+          git fetch --depth=1 origin gh-pages
+          git worktree add ../web -B gh-pages origin/gh-pages
+          cd ../web
+          git rm -rfq .
+          cp -r "$GITHUB_WORKSPACE"/dist-flat/. .
+          touch .nojekyll
+          git add -A
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git diff --cached --quiet || git commit -qm "Web compilada desde ${GITHUB_SHA::7}"
+          git push origin gh-pages
