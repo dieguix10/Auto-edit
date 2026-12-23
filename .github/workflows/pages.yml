@@ -38,6 +38,7 @@ jobs:
           git rm -rfq .
           cp -r "$GITHUB_WORKSPACE"/dist-flat/. .
           touch .nojekyll
+          echo "$GITHUB_SHA" > version.txt
           git add -A
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
