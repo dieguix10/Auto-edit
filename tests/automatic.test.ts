@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 import { cameraPan, FrameMeter, GRID, lookDistance, sampleTimes } from '../src/core/analysis';
 import { detectBeat, MIN_CONFIDENCE } from '../src/core/beat';
@@ -47,11 +47,13 @@ describe('música y ritmo', () => {
       expect(m.duration).toBeCloseTo(trackDuration(t));
     }
   });
+  // En GitHub no se omite nunca: si allí faltara ffmpeg, tiene que saltar el error.
+  const canDecode = !!process.env.CI || !spawnSync('ffmpeg', ['-version']).error;
   const decode = (id: string) => {
     const raw = execFileSync('ffmpeg', ['-v', 'error', '-i', `public/music-${id}.mp3`, '-t', '45', '-ac', '1', '-ar', '11025', '-f', 'f32le', '-'], { maxBuffer: 1e8 });
     return new Float32Array(raw.buffer, raw.byteOffset, raw.length / 4);
   };
-  it.each(TRACKS.map((t) => [t.id, t.bpm] as const))('encuentra el pulso de %s', (id, bpm) => {
+  it.skipIf(!canDecode).each(TRACKS.map((t) => [t.id, t.bpm] as const))('encuentra el pulso de %s', (id, bpm) => {
     const r = detectBeat(decode(id), 11025)!;
     // La mitad o el doble también sirven para cortar a ritmo.
     const ratio = [0.5, 1, 2].find((k) => Math.abs(r.bpm - bpm * k) < 0.3);
