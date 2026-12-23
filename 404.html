@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>AutoCut AI</title>
+<script>
+{
+  // GitHub Pages enseña esta página al recargar una pantalla interior. Se vuelve al inicio con la ruta guardada.
+  const parts = location.pathname.split('/').filter(Boolean);
+  const base = location.hostname.endsWith('.github.io') && parts.length ? '/' + parts[0] : '';
+  let tried = null;
+  try {
+    tried = sessionStorage.getItem('autocut.tried');
+    if (tried !== base) {
+      sessionStorage.setItem('autocut.route', location.pathname.slice(base.length) + location.search);
+      sessionStorage.setItem('autocut.tried', base);
+      setTimeout(() => sessionStorage.removeItem('autocut.tried'), 0);
+    }
+  } catch {}
+  location.replace(tried === base ? '/' : base + '/');
+}
+</script>
+</head>
+<body style="background:#000"></body>
+</html>

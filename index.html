@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>AutoCut AI</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="favicon.ico">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#000000">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="AutoCut">
+<style>
+html, body { height: 100%; margin: 0; background: #000; color: #a0a0a8 }
+body { overflow: hidden }
+#root { display: flex; height: 100%; flex: 1 }
+#boot { margin: auto; font: 15px/1.5 system-ui, sans-serif }
+</style>
+<script>
+{
+  const here = new URL('.', location.href);
+  window.__BASE__ = here.pathname.replace(/\/$/, '');
+  window.__ASSETS__ = here.href;
+  // 404.html deja aquí la pantalla que se quería abrir.
+  let route = '/';
+  try { route = sessionStorage.getItem('autocut.route') || '/'; sessionStorage.removeItem('autocut.route'); } catch {}
+  history.replaceState(null, '', window.__BASE__ + route);
+}
+</script>
+</head>
+<body>
+<div id="root"><p id="boot">Cargando AutoCut…</p></div>
+<noscript>AutoCut necesita JavaScript.</noscript>
+<script>
+document.body.append(Object.assign(document.createElement('script'), { src: window.__ASSETS__ + 'app.js' }));
+</script>
+</body>
+</html>
