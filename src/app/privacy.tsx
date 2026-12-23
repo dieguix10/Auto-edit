@@ -1,0 +1,23 @@
+import { Screen } from '@/ui/Screen';
+import { Section } from '@/ui/Section';
+import { Text } from '@/ui/Text';
+
+const POINTS = [
+  ['Tus vídeos no salen del dispositivo', 'El análisis, el montaje y la exportación se hacen aquí. Esta versión no tiene servidor ni sube archivos a ningún sitio.'],
+  ['La inteligencia artificial también es local', 'El modelo que reconoce coches, personas y animales se descarga con la app y se ejecuta aquí. No identifica a nadie: solo dice que hay una persona y dónde está en la imagen.'],
+  ['Sin cuenta ni seguimiento', 'No pedimos nombre, correo ni registro, y no hay analítica ni publicidad.'],
+  ['Solo ve lo que eliges', 'AutoCut recibe únicamente los archivos que marcas en el selector, no tu fototeca. El permiso de Fotos se pide al guardar un vídeo y solo permite añadir.'],
+  ['Si algún día hace falta la nube', 'Será una opción apagada por defecto. Antes de enviar nada te diremos qué archivo sale, adónde y para qué, y tendrás que aceptarlo.'],
+];
+
+export default function Privacy() {
+  return (
+    <Screen title="Privacidad">
+      {POINTS.map(([title, text]) => (
+        <Section key={title} title={title}>
+          <Text tone="dim">{text}</Text>
+        </Section>
+      ))}
+    </Screen>
+  );
+}

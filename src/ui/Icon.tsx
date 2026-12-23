@@ -1,0 +1,78 @@
+import ArrowLeft from 'lucide-react-native/icons/arrow-left';
+import Check from 'lucide-react-native/icons/check';
+import ChevronLeft from 'lucide-react-native/icons/chevron-left';
+import ChevronRight from 'lucide-react-native/icons/chevron-right';
+import CircleAlert from 'lucide-react-native/icons/circle-alert';
+import Copy from 'lucide-react-native/icons/copy';
+import Download from 'lucide-react-native/icons/download';
+import House from 'lucide-react-native/icons/house';
+import Info from 'lucide-react-native/icons/info';
+import LayoutTemplate from 'lucide-react-native/icons/layout-template';
+import Minus from 'lucide-react-native/icons/minus';
+import MoveLeft from 'lucide-react-native/icons/move-left';
+import MoveRight from 'lucide-react-native/icons/move-right';
+import Pause from 'lucide-react-native/icons/pause';
+import Play from 'lucide-react-native/icons/play';
+import Plus from 'lucide-react-native/icons/plus';
+import Scissors from 'lucide-react-native/icons/scissors';
+import Settings2 from 'lucide-react-native/icons/settings-2';
+import Trash from 'lucide-react-native/icons/trash-2';
+import Undo from 'lucide-react-native/icons/undo-2';
+import X from 'lucide-react-native/icons/x';
+import Bookmark from 'lucide-react-native/icons/bookmark';
+import Type from 'lucide-react-native/icons/type';
+import SlidersHorizontal from 'lucide-react-native/icons/sliders-horizontal';
+import Palette from 'lucide-react-native/icons/palette';
+import Blend from 'lucide-react-native/icons/blend';
+import ChevronDown from 'lucide-react-native/icons/chevron-down';
+import FileMusic from 'lucide-react-native/icons/file-music';
+import EyeOff from 'lucide-react-native/icons/eye-off';
+import Music from 'lucide-react-native/icons/music';
+import RefreshCw from 'lucide-react-native/icons/refresh-cw';
+import Shuffle from 'lucide-react-native/icons/shuffle';
+import Star from 'lucide-react-native/icons/star';
+
+import { color } from './theme';
+
+const icons = {
+  back: ArrowLeft,
+  check: Check,
+  left: ChevronLeft,
+  right: ChevronRight,
+  alert: CircleAlert,
+  duplicate: Copy,
+  download: Download,
+  home: House,
+  info: Info,
+  templates: LayoutTemplate,
+  minus: Minus,
+  moveLeft: MoveLeft,
+  moveRight: MoveRight,
+  pause: Pause,
+  play: Play,
+  plus: Plus,
+  split: Scissors,
+  settings: Settings2,
+  trash: Trash,
+  undo: Undo,
+  close: X,
+  bookmark: Bookmark,
+  captions: Type,
+  clip: SlidersHorizontal,
+  color: Palette,
+  cuts: Blend,
+  down: ChevronDown,
+  file: FileMusic,
+  hide: EyeOff,
+  music: Music,
+  refresh: RefreshCw,
+  shuffle: Shuffle,
+  star: Star,
+};
+
+export type IconName = keyof typeof icons;
+
+export function Icon({ name, size = 20, tint = color.text, filled }: { name: IconName; size?: number; tint?: string; filled?: boolean }) {
+  const Glyph = icons[name];
+  return <Glyph size={size} color={tint} strokeWidth={1.75} fill={filled ? tint : 'none'} />;
+}

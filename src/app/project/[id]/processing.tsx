@@ -1,0 +1,253 @@
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import Animated, { FadeIn } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { clock, plural } from '@/core/format';
+import { planMontage } from '@/core/planner';
+import { STYLES } from '@/core/styles';
+import { sourceSpan, totalDuration } from '@/core/timeline';
+import type { MediaItem, Project } from '@/core/types';
+import { resolveUri } from '@/data/mediaStore';
+import { useProject, useProjects } from '@/data/projects';
+import { engine } from '@/engine/engine';
+import { EngineError, errorMessage } from '@/engine/types';
+import { MontagePlayer, type PlayerHandle } from '@/features/player/MontagePlayer';
+import { initialStages, runAutoEdit, type Stage } from '@/pipeline/autoEdit';
+import { Button, IconButton } from '@/ui/Button';
+import { success } from '@/ui/haptics';
+import { Icon } from '@/ui/Icon';
+import { MediaThumb } from '@/ui/MediaThumb';
+import { NotFound } from '@/ui/NotFound';
+import { Notice } from '@/ui/Notice';
+import { Progress } from '@/ui/Progress';
+import { Section } from '@/ui/Section';
+import { SignalStrip } from '@/ui/SignalStrip';
+import { Text } from '@/ui/Text';
+import { color, MAX_WIDTH, radius, space } from '@/ui/theme';
+import { useStayAwake } from '@/ui/useStayAwake';
+
+export default function Processing() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const project = useProject(id);
+  if (!project) return <NotFound />;
+  return <Run project={project} />;
+}
+
+function Run({ project }: { project: Project }) {
+  useStayAwake('montaje');
+  const insets = useSafeAreaInsets();
+  const { width: windowWidth } = useWindowDimensions();
+  const width = Math.min(windowWidth, MAX_WIDTH) - space.gutter * 2;
+  const update = useProjects((s) => s.update);
+
+  const [stages, setStages] = useState<Stage[]>(initialStages);
+  const [current, setCurrent] = useState<MediaItem | undefined>(project.media[0]);
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const input = useRef(project);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    runAutoEdit({
+      media: input.current.media,
+      settings: input.current.settings,
+      engine,
+      resolveUri,
+      signal: controller.signal,
+      onStages: setStages,
+      onCurrent: setCurrent,
+    })
+      .then(({ media, timeline }) => {
+        if (controller.signal.aborted) return;
+        update(input.current.id, { media, timeline });
+        setDone(true);
+        success();
+      })
+      .catch((e) => {
+        if (controller.signal.aborted || (e instanceof EngineError && e.code === 'cancelled')) return;
+        setError(errorMessage(e));
+      });
+    return () => controller.abort();
+  }, [attempt, update]);
+
+  const retry = () => {
+    setError(null);
+    setStages(initialStages());
+    setAttempt((n) => n + 1);
+  };
+
+  /** Mismos ajustes y mismas medidas, otra combinación de tramos. No hace falta volver a analizar. */
+  const another = () => {
+    const settings = { ...project.settings, seed: project.settings.seed + 1 };
+    const timeline = planMontage(project.media, settings);
+    if (timeline.length > 0) update(project.id, { settings, timeline });
+  };
+
+  const leave = () => (router.canGoBack() ? router.back() : router.replace(`/project/${project.id}/auto`));
+
+  return (
+    <View style={[styles.root, { paddingTop: insets.top }]}>
+      <View style={styles.header}>
+        <IconButton icon="close" label={done ? 'Cerrar' : 'Cancelar'} onPress={done ? () => router.dismissTo('/') : leave} />
+      </View>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        {done ? (
+          <Result project={project} width={width} onAnother={another} />
+        ) : (
+          <>
+            <MediaThumb media={current} time={current ? current.duration / 2 : 0} style={{ width, height: width * 0.6, borderRadius: radius.l, opacity: error ? 0.4 : 1 }} />
+            <Text variant="display">{error ? 'No se ha podido montar' : 'Montando'}</Text>
+          </>
+        )}
+        {error ? <Notice kind="error">{error}</Notice> : null}
+        <Section title={done ? 'Cómo se ha hecho' : 'Etapas'}>
+          <View style={{ gap: space.l }}>
+            {stages.map((s) => (
+              <StageRow key={s.id} stage={s} />
+            ))}
+          </View>
+        </Section>
+        {done ? <Selection project={project} width={width} /> : null}
+      </ScrollView>
+      <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, space.l) }]}>
+        {done ? (
+          <>
+            <Button label="Retocar" kind="secondary" style={styles.half} onPress={() => router.replace(`/project/${project.id}/editor`)} />
+            <Button label="Exportar" style={styles.half} onPress={() => router.replace(`/project/${project.id}/export`)} />
+          </>
+        ) : error ? (
+          <>
+            <Button label="Volver" kind="secondary" style={styles.half} onPress={leave} />
+            <Button label="Reintentar" style={styles.half} onPress={retry} />
+          </>
+        ) : (
+          <Button label="Cancelar" kind="secondary" style={styles.half} onPress={leave} />
+        )}
+      </View>
+    </View>
+  );
+}
+
+function StageRow({ stage }: { stage: Stage }) {
+  const waiting = stage.status === 'waiting';
+  return (
+    <View style={styles.stage}>
+      <View style={styles.mark}>
+        {stage.status === 'done' ? (
+          <Icon name="check" size={18} tint={color.beam} />
+        ) : stage.status === 'skipped' ? (
+          <Icon name="minus" size={18} tint={color.faint} />
+        ) : stage.status === 'running' ? (
+          <ActivityIndicator size="small" color={color.text} />
+        ) : (
+          <View style={styles.dot} />
+        )}
+      </View>
+      <View style={{ flex: 1, gap: 3 }}>
+        <Text variant="label" tone={waiting ? 'faint' : 'text'}>
+          {stage.title}
+        </Text>
+        {stage.detail ? (
+          <Text variant="small" tone="dim" numberOfLines={2}>
+            {stage.detail}
+          </Text>
+        ) : null}
+        {stage.status === 'running' ? (
+          <View style={{ marginTop: 6 }}>
+            <Progress value={stage.progress} label={stage.title} />
+          </View>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
+function Result({ project, width, onAnother }: { project: Project; width: number; onAnother: () => void }) {
+  const player = useRef<PlayerHandle>(null);
+  const [playing, setPlaying] = useState(false);
+  const timeline = project.timeline ?? [];
+  const total = totalDuration(timeline);
+  return (
+    <Animated.View entering={FadeIn.duration(300)} style={{ gap: space.l }}>
+      <View>
+        <MontagePlayer
+          ref={player}
+          clips={timeline}
+          media={project.media}
+          settings={project.settings}
+          maxWidth={width}
+          maxHeight={420}
+          onPlaying={setPlaying}
+        />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={playing ? 'Pausar' : 'Reproducir el montaje'}
+          onPress={() => (playing ? player.current?.pause() : player.current?.play())}
+          style={styles.play}
+        >
+          {playing ? null : (
+            <View style={styles.playButton}>
+              <Icon name="play" size={22} filled />
+            </View>
+          )}
+        </Pressable>
+      </View>
+      <View style={styles.summary}>
+        <View style={{ flex: 1, gap: 4 }}>
+          <Text variant="display">{clock(total)}</Text>
+          <Text tone="dim">
+            {[STYLES[project.settings.style].name, plural(timeline.length, 'plano', 'planos'), project.settings.music?.name].filter(Boolean).join(' · ')}
+          </Text>
+        </View>
+        {STYLES[project.settings.style].shotLength != null && project.settings.targetDuration != null ? (
+          <Button label="Otra versión" icon="shuffle" kind="secondary" onPress={onAnother} style={styles.another} />
+        ) : null}
+      </View>
+    </Animated.View>
+  );
+}
+
+/** Enseña qué tramo de cada toma ha entrado y por qué: la curva es el movimiento medido. */
+function Selection({ project, width }: { project: Project; width: number }) {
+  const used = project.media.filter((m) => m.kind === 'video' && m.samples && project.timeline?.some((c) => c.mediaId === m.id));
+  if (used.length === 0) return null;
+  const strip = width - 68;
+  return (
+    <Section title="Lo que ha elegido">
+      <Text variant="small" tone="dim">
+        La curva es el movimiento de cada toma. Lo iluminado está en el montaje.
+      </Text>
+      <View style={{ gap: space.m }}>
+        {used.map((m) => {
+          const windows = (project.timeline ?? []).filter((c) => c.mediaId === m.id).map((c) => ({ start: c.start, duration: sourceSpan(c) }));
+          return (
+            <View key={m.id} style={styles.signal} accessibilityLabel={`${m.name}: ${plural(windows.length, 'tramo elegido', 'tramos elegidos')}`}>
+              <MediaThumb media={m} time={windows[0].start} style={styles.signalThumb} />
+              <SignalStrip samples={m.samples} duration={m.duration} width={strip} height={40} windows={windows} />
+            </View>
+          );
+        })}
+      </View>
+    </Section>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: color.bg, width: '100%', maxWidth: MAX_WIDTH, alignSelf: 'center' },
+  header: { height: 52, paddingHorizontal: space.s, justifyContent: 'center' },
+  content: { paddingHorizontal: space.gutter, paddingBottom: space.xl, gap: space.xl },
+  footer: { flexDirection: 'row', gap: space.m, paddingHorizontal: space.gutter, paddingTop: space.m, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line },
+  half: { flex: 1 },
+  stage: { flexDirection: 'row', gap: space.m },
+  mark: { width: 22, height: 20, alignItems: 'center', justifyContent: 'center' },
+  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: color.pressed },
+  play: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
+  playButton: { width: 60, height: 60, paddingLeft: 3, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(10,10,11,0.7)' },
+  summary: { flexDirection: 'row', alignItems: 'center', gap: space.m },
+  another: { height: 40, paddingHorizontal: 15 },
+  signal: { flexDirection: 'row', gap: space.m, alignItems: 'flex-end' },
+  signalThumb: { width: 56, height: 40, borderRadius: 6 },
+});

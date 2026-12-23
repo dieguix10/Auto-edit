@@ -1,0 +1,56 @@
+import { Geist_400Regular } from '@expo-google-fonts/geist/400Regular';
+import { Geist_500Medium } from '@expo-google-fonts/geist/500Medium';
+import { Geist_600SemiBold } from '@expo-google-fonts/geist/600SemiBold';
+import { useFonts } from 'expo-font';
+import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
+import { AppState } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+
+import { usePreferences } from '@/data/preferences';
+import { usePresets } from '@/data/presets';
+import { useProjects } from '@/data/projects';
+import { flushWrites } from '@/data/storage';
+import { color, font } from '@/ui/theme';
+
+void SplashScreen.preventAutoHideAsync();
+
+const theme = { ...DarkTheme, colors: { ...DarkTheme.colors, background: color.bg, card: color.bg } };
+
+export default function RootLayout() {
+  const [fontsLoaded, fontError] = useFonts({
+    [font.regular]: Geist_400Regular,
+    [font.medium]: Geist_500Medium,
+    [font.semibold]: Geist_600SemiBold,
+  });
+  const ready = useProjects((s) => s.ready);
+  const visible = ready && (fontsLoaded || fontError != null);
+
+  useEffect(() => {
+    void usePreferences.getState().load();
+    void usePresets.getState().load();
+    void useProjects.getState().load();
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') flushWrites();
+    });
+    return () => subscription.remove();
+  }, []);
+
+  useEffect(() => {
+    if (visible) void SplashScreen.hideAsync();
+  }, [visible]);
+
+  if (!visible) return null;
+  return (
+    <SafeAreaProvider>
+      <ThemeProvider value={theme}>
+        <StatusBar style="light" />
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.bg } }}>
+          <Stack.Screen name="project/[id]/processing" options={{ gestureEnabled: false, animation: 'fade' }} />
+        </Stack>
+      </ThemeProvider>
+    </SafeAreaProvider>
+  );
+}

@@ -1,0 +1,179 @@
+import {
+  AudioBufferSource,
+  BufferTarget,
+  canEncodeAudio,
+  CanvasSink,
+  CanvasSource,
+  getFirstEncodableVideoCodec,
+  Mp4OutputFormat,
+  Output,
+  type Input,
+} from 'mediabunny';
+import { registerAacEncoder } from '@mediabunny/aac-encoder';
+
+import { sceneAt, type Shot } from '@/core/scene';
+import { clipOffsets } from '@/core/timeline';
+import { registerBlob } from '@/data/blobRegistry';
+
+import { EngineError, throwIfCancelled, type RenderJob, type RenderOutput, type TaskOptions } from '../types';
+import { loadOverlayFonts, Overlay } from './overlay';
+import { createPainter, type Picture } from './painter';
+import { Mixer, SAMPLE_RATE } from './sound';
+import { open, photoBitmap, trackSize, videoTrack } from './source';
+
+const SECTION = 4;
+
+let aac: Promise<boolean> | null = null;
+/** Usa el codificador del sistema si existe; si no, uno incluido en la app. */
+function ensureAac(): Promise<boolean> {
+  const format = { numberOfChannels: 2, sampleRate: SAMPLE_RATE, bitrate: 160_000 };
+  aac ??= canEncodeAudio('aac', format).then(async (native) => {
+    if (native) return true;
+    registerAacEncoder();
+    return canEncodeAudio('aac', format);
+  });
+  return aac;
+}
+
+/** Entrega los fotogramas de un plano en orden, decodificando cada uno una sola vez. */
+class ShotReader {
+  private frames: AsyncIterator<{ canvas: HTMLCanvasElement | OffscreenCanvas; timestamp: number } | null> | null = null;
+  private input: Input | null = null;
+  private photo: Picture | null = null;
+  private last: Picture | null = null;
+
+  constructor(
+    private readonly shot: Shot,
+    private readonly index: number,
+    private readonly times: number[],
+    private readonly longest: number,
+  ) {}
+
+  async next(): Promise<Picture | null> {
+    const { shot, index } = this;
+    if (shot.kind === 'photo') {
+      if (!this.photo) {
+        const image = await photoBitmap(shot.uri, this.longest);
+        this.photo = { key: `${index}`, image, width: image.width, height: image.height };
+      }
+      return this.photo;
+    }
+    if (!this.frames) {
+      this.input = open(shot.uri);
+      const track = await videoTrack(this.input);
+      const sink = new CanvasSink(track, { ...(await trackSize(track, this.longest)), fit: 'fill', poolSize: 2 });
+      this.frames = sink.canvasesAtTimestamps(this.times)[Symbol.asyncIterator]();
+    }
+    const { value } = await this.frames.next();
+    if (value) this.last = { key: `${index}:${value.timestamp}`, image: value.canvas, width: value.canvas.width, height: value.canvas.height };
+    return this.last;
+  }
+
+  async close(): Promise<void> {
+    await this.frames?.return?.();
+    this.input?.dispose();
+    (this.photo?.image as ImageBitmap | undefined)?.close();
+  }
+}
+
+export async function render(job: RenderJob, options: TaskOptions): Promise<RenderOutput> {
+  const { width, height, fps, montage } = job;
+  const { shots, transition, title } = montage;
+  const codec = await getFirstEncodableVideoCodec(['avc', 'hevc', 'vp9', 'av1'], { width, height, bitrate: job.bitrate });
+  if (!codec) throw new EngineError('no-encoder', 'Este navegador no puede codificar vídeo a esta resolución. Prueba con 720p.');
+  const withSound = await ensureAac().catch(() => false);
+  await loadOverlayFonts();
+
+  const offsets = clipOffsets(shots);
+  const total = offsets[offsets.length - 1] + shots[shots.length - 1].duration;
+  const totalFrames = Math.max(1, Math.round(total * fps));
+  const scenes = (i: number) => sceneAt(shots, offsets, (i + 0.5) / fps, montage.aspect, transition, title)!;
+
+  // Primero se recorre el montaje sin dibujar, para saber qué fotogramas hacen falta de cada archivo.
+  const times: number[][] = shots.map(() => []);
+  const closest = shots.map(() => 1);
+  for (let i = 0; i < totalFrames; i++) {
+    const { layer, under } = scenes(i);
+    for (const l of under ? [layer, under] : [layer]) {
+      times[l.index].push(l.source);
+      closest[l.index] = Math.min(closest[l.index], Math.max(l.rect.w, l.rect.h));
+    }
+  }
+
+  const painter = createPainter(width, height);
+  painter.setLook(montage.grade, montage.lut);
+  const overlay = new Overlay(width, height);
+  const mixer = new Mixer(montage);
+  const target = new BufferTarget();
+  const output = new Output({ format: new Mp4OutputFormat({ fastStart: 'in-memory' }), target });
+  const video = new CanvasSource(painter.canvas, { codec, bitrate: job.bitrate, keyFrameInterval: 2 });
+  output.addVideoTrack(video, { frameRate: fps });
+  const audio = withSound ? new AudioBufferSource({ codec: 'aac', bitrate: 160_000 }) : null;
+  if (audio) output.addAudioTrack(audio);
+  else mixer.warnings.add('Este navegador no puede codificar sonido: el vídeo se ha exportado en silencio.');
+
+  const readers = new Map<number, ShotReader>();
+  const reader = (i: number) => {
+    let r = readers.get(i);
+    if (!r) {
+      // Con zoom se ve una parte menor de la imagen: hay que leerla más grande para que siga nítida.
+      const longest = (Math.max(width, height) * Math.max(1, 1 / closest[i])) * 1.02;
+      r = new ShotReader(shots[i], i, times[i], Math.min(4096, longest));
+      readers.set(i, r);
+    }
+    return r;
+  };
+
+  try {
+    await output.start();
+    const seconds = totalFrames / fps;
+    let mixed = 0;
+    for (let i = 0; i < totalFrames; i++) {
+      throwIfCancelled(options.signal);
+      if (audio && i / fps >= mixed) {
+        const length = Math.min(SECTION, seconds - mixed);
+        await audio.add(await mixer.section(mixed, length));
+        mixed += length;
+      }
+      const scene = scenes(i);
+      const main = await reader(scene.layer.index).next();
+      const under = scene.under ? await reader(scene.under.index).next() : null;
+      painter.draw({
+        main,
+        rect: scene.layer.rect,
+        under: scene.under && under ? { picture: under, rect: scene.under.rect, mix: scene.under.mix } : null,
+        black: scene.black,
+        white: scene.white,
+        overlay: overlay.draw(scene, title),
+        time: i / fps,
+      });
+      if (painter.lost) throw new EngineError('failed', 'El sistema ha cortado el acceso a la tarjeta gráfica. Vuelve a intentarlo sin cambiar de app.');
+      await video.add(i / fps, 1 / fps);
+      for (const [index, r] of readers) {
+        if (index < scene.layer.index && index !== scene.under?.index) {
+          readers.delete(index);
+          await r.close();
+        }
+      }
+      options.onProgress?.((i + 1) / totalFrames);
+    }
+    await output.finalize();
+  } catch (error) {
+    if (output.state !== 'finalized' && output.state !== 'canceled') await output.cancel().catch(() => {});
+    if (error instanceof EngineError) throw error;
+    throw new EngineError('failed', `La exportación se ha detenido: ${(error as Error)?.message ?? 'error desconocido'}`);
+  } finally {
+    mixer.dispose();
+    painter.dispose();
+    for (const r of readers.values()) await r.close().catch(() => {});
+  }
+
+  if (!target.buffer) throw new EngineError('failed', 'La exportación no ha producido ningún archivo.');
+  const blob = new Blob([target.buffer], { type: 'video/mp4' });
+  if (montageHasColor(job) && !painter.hasColor) mixer.warnings.add('Este navegador no da acceso a la tarjeta gráfica: el vídeo se ha exportado sin el color.');
+  return { uri: registerBlob(blob), mimeType: 'video/mp4', duration: totalFrames / fps, warnings: [...mixer.warnings] };
+}
+
+function montageHasColor({ montage: { grade, lut } }: RenderJob): boolean {
+  return lut != null || Object.values(grade).flat().some((v) => v !== 0);
+}

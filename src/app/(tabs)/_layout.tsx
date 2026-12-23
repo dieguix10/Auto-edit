@@ -1,0 +1,59 @@
+import { Tabs } from 'expo-router/js-tabs';
+import { StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { Icon, type IconName } from '@/ui/Icon';
+import { Tap } from '@/ui/Tap';
+import { Text } from '@/ui/Text';
+import { color, MAX_WIDTH } from '@/ui/theme';
+
+const TABS: Record<string, { label: string; icon: IconName }> = {
+  index: { label: 'Inicio', icon: 'home' },
+  templates: { label: 'Plantillas', icon: 'templates' },
+  settings: { label: 'Ajustes', icon: 'settings' },
+};
+
+export default function TabsLayout() {
+  const insets = useSafeAreaInsets();
+  return (
+    <Tabs
+      screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: color.bg } }}
+      tabBar={({ state, navigateToTab }) => (
+        <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom - 6, 8) }]} accessibilityRole="tablist">
+          <View style={styles.inner}>
+            {state.routes.map((route, i) => {
+              const tab = TABS[route.name];
+              if (!tab) return null;
+              const active = state.index === i;
+              return (
+                <Tap
+                  key={route.key}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: active }}
+                  onPress={() => navigateToTab(route.key)}
+                  style={styles.tab}
+                >
+                  <Icon name={tab.icon} size={21} tint={active ? color.text : color.faint} />
+                  <Text variant="small" tone={active ? 'text' : 'faint'} style={styles.label}>
+                    {tab.label}
+                  </Text>
+                </Tap>
+              );
+            })}
+          </View>
+        </View>
+      )}
+    >
+      <Tabs.Screen name="index" />
+      <Tabs.Screen name="templates" />
+      <Tabs.Screen name="settings" />
+    </Tabs>
+  );
+}
+
+const styles = StyleSheet.create({
+  bar: { backgroundColor: color.bg, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line, paddingTop: 8 },
+  inner: { flexDirection: 'row', width: '100%', maxWidth: MAX_WIDTH, alignSelf: 'center' },
+  tab: { flex: 1, alignItems: 'center', gap: 3, paddingVertical: 2 },
+  label: { fontSize: 11, lineHeight: 14 },
+});

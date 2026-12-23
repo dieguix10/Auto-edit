@@ -1,0 +1,37 @@
+import { Pressable, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
+import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
+
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+
+interface Props extends Omit<PressableProps, 'style'> {
+  style?: StyleProp<ViewStyle>;
+}
+
+/** Superficie pulsable con la respuesta táctil común a toda la app. */
+export function Tap({ style, disabled, onPressIn, onPressOut, children, ...rest }: Props) {
+  const pressed = useSharedValue(0);
+  const still = useReducedMotion();
+  const animated = useAnimatedStyle(() => ({
+    opacity: 1 - pressed.value * 0.25,
+    transform: [{ scale: still ? 1 : 1 - pressed.value * 0.025 }],
+  }));
+  return (
+    <AnimatedPressable
+      accessibilityRole="button"
+      disabled={disabled}
+      accessibilityState={{ disabled: !!disabled, ...rest.accessibilityState }}
+      onPressIn={(e) => {
+        pressed.value = withTiming(1, { duration: 90 });
+        onPressIn?.(e);
+      }}
+      onPressOut={(e) => {
+        pressed.value = withTiming(0, { duration: 180 });
+        onPressOut?.(e);
+      }}
+      {...rest}
+      style={[style, animated]}
+    >
+      {children}
+    </AnimatedPressable>
+  );
+}

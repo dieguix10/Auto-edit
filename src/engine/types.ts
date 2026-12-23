@@ -1,0 +1,107 @@
+import type { Grade, Lut } from '@/core/color';
+import type { Shot } from '@/core/scene';
+import type { FrameRate, FrameSample, MediaItem, Sighting, SoundProfile, TitleSettings, TransitionKind } from '@/core/types';
+
+/**
+ * Contrato entre la app y el procesamiento de vídeo.
+ * La interfaz solo conoce este archivo; cada plataforma aporta su implementación.
+ */
+export interface VideoEngine {
+  readonly id: 'avfoundation' | 'webcodecs' | 'unavailable';
+  readonly label: string;
+  /** Por qué falta alguna capacidad, en palabras para el usuario. null si está completo. */
+  readonly limitation: string | null;
+  readonly canAnalyze: boolean;
+  readonly canExport: boolean;
+  /** Música, color, títulos, velocidad y encuadre. Sin esto, la app los enseña como pendientes. */
+  readonly canCompose: boolean;
+  /** El color necesita la tarjeta gráfica; si falta, todo lo demás funciona. */
+  readonly canColor: boolean;
+
+  probe(uri: string): Promise<ProbeResult>;
+  analyze(uri: string, media: Pick<MediaItem, 'kind' | 'duration' | 'hasAudio'>, options: TaskOptions): Promise<Analysis>;
+  /** Duración y pulso de una canción importada. */
+  readMusic(uri: string): Promise<MusicInfo>;
+  render(job: RenderJob, options: TaskOptions): Promise<RenderOutput>;
+}
+
+export interface Analysis {
+  samples: FrameSample[];
+  sound: SoundProfile | null;
+  /** null = el reconocimiento no está disponible aquí. */
+  sightings: Sighting[] | null;
+}
+
+export interface MusicInfo {
+  duration: number;
+  bpm: number | null;
+  offset: number;
+}
+
+export interface TaskOptions {
+  onProgress?: (fraction: number) => void;
+  signal?: AbortSignal;
+}
+
+export interface ProbeResult {
+  duration: number;
+  width: number;
+  height: number;
+  hasAudio: boolean;
+  capturedAt: number | null;
+  /** false si el dispositivo no puede decodificar el vídeo. */
+  playable: boolean;
+  codec: string | null;
+}
+
+/** El montaje completo, listo para dibujarse y oírse. Lo consumen la vista previa y la exportación. */
+export interface Montage {
+  /** Ancho entre alto de la salida. */
+  aspect: number;
+  shots: Shot[];
+  transition: TransitionKind;
+  title: TitleSettings | null;
+  grade: Grade;
+  lut: { table: Lut; amount: number } | null;
+  music: { uri: string; start: number; duration: number; volume: number } | null;
+  /** Volumen de la música cada décima de segundo, o null si no baja. */
+  duck: number[] | null;
+}
+
+export interface RenderJob {
+  width: number;
+  height: number;
+  fps: FrameRate;
+  bitrate: number;
+  montage: Montage;
+}
+
+export interface RenderOutput {
+  /** URI temporal: quien llama la guarda en el almacén de la app. */
+  uri: string;
+  mimeType: string;
+  duration: number;
+  /** Avisos que no impiden exportar, como un clip cuyo sonido no se pudo leer. */
+  warnings: string[];
+}
+
+export type EngineErrorCode = 'unavailable' | 'unreadable' | 'undecodable' | 'no-encoder' | 'cancelled' | 'failed';
+
+export class EngineError extends Error {
+  constructor(
+    readonly code: EngineErrorCode,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'EngineError';
+  }
+}
+
+export function throwIfCancelled(signal?: AbortSignal): void {
+  if (signal?.aborted) throw new EngineError('cancelled', 'Cancelado');
+}
+
+export function errorMessage(error: unknown): string {
+  if (error instanceof Error && error.message) return error.message;
+  return 'Ha ocurrido un error inesperado.';
+}

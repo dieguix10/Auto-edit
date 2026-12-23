@@ -1,1 +1,73 @@
-# Auto-edit
+# AutoCut AI
+
+Editor de vídeo automático para iPhone: eliges las tomas, mira y escucha cada una, monta a ritmo de la música y te deja retocar. Todo en el dispositivo.
+
+Las decisiones técnicas y el plan por fases están en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md).
+
+## Publicarla como web
+
+Hay dos formas. En las dos, el repositorio tiene que ser público si tu cuenta de GitHub es gratuita. Es público el código, no tus vídeos: se procesan en el móvil y no se suben.
+
+**Desde el móvil, sin ordenador.** `autocut-web.zip` trae la web ya compilada en archivos sueltos (es lo que genera `npm run build:flat`). Descomprímelo y sube todos los archivos a un repositorio. Después, en **Settings › Pages**, elige **Deploy from a branch**, rama `main`, carpeta `/ (root)`.
+
+**Con el código completo.** El repositorio se publica solo cada vez que cambia `main`. En **Settings › Pages › Source** elige **GitHub Actions**; solo hace falta una vez. No uses las dos formas en el mismo repositorio.
+
+La dirección es `https://TU-USUARIO.github.io/NOMBRE-DEL-REPOSITORIO/`. Para tenerla como app: en iPhone, Safari › Compartir › **Añadir a pantalla de inicio**; en Android, Chrome › menú › **Añadir a pantalla de inicio**.
+
+Los proyectos se guardan en ese móvil. Si borras la app o los datos del navegador, se pierden.
+
+## Empezar en Windows
+
+Necesitas [Node.js](https://nodejs.org) 22 o posterior y Chrome o Edge.
+
+```powershell
+npm install
+npm run web
+```
+
+Se abre en el navegador y ahí funciona todo el flujo, incluida la exportación a MP4.
+
+Si un vídeo del iPhone no se puede leer, seguramente es HEVC. Graba con Ajustes › Cámara › Formatos › Más compatible, o prueba con otro navegador.
+
+## Verla en el iPhone
+
+**Rápido, con Expo Go.** `npm start` y escanea el código con la cámara. Podrás montar y previsualizar, pero no analizar ni exportar, porque Expo Go no incluye el motor propio. Si Expo Go avisa de que la versión del proyecto no es compatible, pasa a la opción siguiente.
+
+**Completa, con el motor de vídeo.** Necesitas una cuenta gratuita de Expo y una de pago de Apple Developer.
+
+1. Cambia `bundleIdentifier` en `app.json` por uno tuyo, por ejemplo `com.tunombre.autocut`.
+2. Guarda el proyecto en Git (`git init`, `git add .`, `git commit -m "Primera versión"`).
+3. Compila en la nube:
+
+```powershell
+npx eas-cli@latest login
+npx eas-cli@latest init
+npx eas-cli@latest device:create
+npx eas-cli@latest build --profile development --platform ios
+```
+
+4. Instala la app con el enlace que te da y arranca con `npm start`.
+
+El motor Swift todavía no se ha compilado con las herramientas de Apple, así que la primera compilación puede dar errores. Guarda el registro: dice el archivo y la línea.
+
+## Comandos
+
+| Comando | Qué hace |
+| --- | --- |
+| `npm run web` | Abre la app en el navegador |
+| `npm start` | Servidor de desarrollo para el iPhone |
+| `npm test` | Pruebas |
+| `npm run typecheck` | Comprueba los tipos |
+| `npm run lint` | Revisa el código |
+| `npm run build:web` | Genera la versión web instalable en `dist/` |
+| `npm run build:flat` | Genera la web en archivos sueltos en `dist-flat/` |
+| `python tools/compose_music.py` | Vuelve a sintetizar la música (necesita numpy, scipy y ffmpeg) |
+
+## Licencias de terceros
+
+| Pieza | Licencia |
+| --- | --- |
+| Modelo EfficientDet-Lite0 y MediaPipe Tasks (`public/ai-*`) | Apache 2.0, Google |
+| Mediabunny y su codificador AAC | MPL 2.0. El codificador incluye código de FFmpeg (LGPL 2.1) |
+| Geist (tipografía) | SIL Open Font License |
+| Lucide (iconos) | ISC |
