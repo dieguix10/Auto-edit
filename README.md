@@ -71,5 +71,6 @@ El motor Swift todavía no se ha compilado con las herramientas de Apple, así q
 | Modelo EfficientDet-Lite0 y MediaPipe Tasks (`public/ai-*`) | Apache 2.0, Google |
 | Mediabunny y su codificador AAC | MPL 2.0. El codificador incluye código de FFmpeg (LGPL 2.1) |
 | libheif, para abrir fotos HEIC (`public/heic-*`) | LGPL 3.0. Es [libheif-js](https://github.com/catdad-experiments/libheif-js) 1.23.7 sin cambios |
+| hevc.js, para convertir vídeos HEVC (`public/hevc-*`) | MIT. Es [@hevcjs/mediabunny-plugin](https://github.com/lid-labs/hevc.js) 0.2.0, empaquetado en un archivo. Las patentes de HEVC van aparte: revísalas antes de vender la app con esta pieza |
 | Geist, Anton, Caveat, Instrument Serif y Space Mono (tipografías) | SIL Open Font License |
 | Lucide (iconos) | ISC |

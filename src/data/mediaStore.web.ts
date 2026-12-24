@@ -39,11 +39,9 @@ export async function importFile(source: { uri: string; name: string; file?: Blo
   session.set(ref, blob);
   // Pide al navegador que no borre los proyectos para hacer sitio. Puede negarse.
   void navigator.storage?.persist?.().catch(() => false);
-  try {
-    await run('readwrite', (store) => store.put(blob, ref));
-  } catch {
-    // Sin espacio o en modo privado: el archivo dura lo que dure la pestaña.
-  }
+  // La copia sigue por detrás: con un vídeo largo tarda, y mientras tanto ya se puede usar el original.
+  // Sin espacio o en modo privado, el archivo dura lo que dure la pestaña.
+  void run('readwrite', (store) => store.put(blob, ref)).catch((error) => console.warn('Copia sin guardar', error));
   return { ref, size: blob.size };
 }
 

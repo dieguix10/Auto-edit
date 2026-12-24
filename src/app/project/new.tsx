@@ -14,9 +14,10 @@ import { usePreferences } from '@/data/preferences';
 import { usePresets } from '@/data/presets';
 import { useProjects } from '@/data/projects';
 import { engine } from '@/engine/engine';
+import { Adapting } from '@/features/media/Adapting';
 import { MaterialCell } from '@/features/media/MaterialCell';
 import type { Wanted } from '@/features/media/openLibrary';
-import { pickMedia } from '@/features/media/pickMedia';
+import { pickMedia, type Adaptation } from '@/features/media/pickMedia';
 import { useCover, type Coverable } from '@/features/media/useCover';
 import { errorMessage } from '@/engine/types';
 import { Button } from '@/ui/Button';
@@ -60,6 +61,7 @@ export default function NewProject() {
     return engine.canCompose ? first : basicOnly(first);
   });
   const [importing, setImporting] = useState<{ total: number; done: number } | null>(null);
+  const [adapting, setAdapting] = useState<Adaptation | null>(null);
   const [problems, setProblems] = useState<{ count: number; lines: string[] } | null>(null);
 
   const [today] = useState(() => dayMonth(Date.now()));
@@ -74,6 +76,12 @@ export default function NewProject() {
   useEffect(() => {
     draft.current.media = media;
   }, [media]);
+  // Al salir de la pantalla, una conversión a medias ya no le sirve a nadie.
+  const skip = useRef<(() => void) | undefined>(undefined);
+  useEffect(() => {
+    skip.current = adapting?.skip;
+  }, [adapting]);
+  useEffect(() => () => skip.current?.(), []);
   useEffect(() => {
     const ref = draft.current;
     ref.kept = false;
@@ -86,15 +94,12 @@ export default function NewProject() {
   const add = async (want: Wanted) => {
     setProblems(null);
     try {
-      const report = await pickMedia(
-        want,
-        media,
-        (total) => setImporting({ total, done: 0 }),
-        (item) => {
-          setMedia((list) => [...list, item]);
-          setImporting((s) => s && { ...s, done: s.done + 1 });
-        },
-      );
+      const report = await pickMedia(want, media, {
+        onStart: (total) => setImporting({ total, done: 0 }),
+        onStep: (done) => setImporting((s) => s && { ...s, done }),
+        onItem: (item) => setMedia((list) => [...list, item]),
+        onAdapt: setAdapting,
+      });
       if (report?.rejected) setProblems({ count: report.rejected, lines: report.problems });
     } catch (error) {
       setProblems({ count: 1, lines: [errorMessage(error)] });
@@ -162,6 +167,7 @@ export default function NewProject() {
             )}
           </View>
         )}
+        {adapting ? <Adapting {...adapting} /> : null}
         {media.length > 0 ? (
           <Text variant="small" tone="faint">
             Toca un archivo para marcarlo como imprescindible o quitarlo.

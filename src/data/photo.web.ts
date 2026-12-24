@@ -1,5 +1,5 @@
 import { readExif, sniff } from '@/core/photo';
-import { assetUrl } from '@/engine/web/assets';
+import { assetUrl, loadScript } from '@/engine/web/assets';
 
 import type { Photo } from './photo';
 
@@ -110,8 +110,8 @@ async function decodeHeic(buffer: ArrayBuffer): Promise<ImageData> {
     }
   }
   if (!globalThis.decodeHeic) {
-    await script('heic-decoder.js');
-    await script('heic-worker.js');
+    await loadScript('heic-decoder.js');
+    await loadScript('heic-worker.js');
   }
   if (!globalThis.decodeHeic) throw new Error('No se ha podido cargar el decodificador');
   return globalThis.decodeHeic(buffer);
@@ -137,15 +137,5 @@ function ask(to: Worker, buffer: ArrayBuffer): Promise<ImageData> {
     to.addEventListener('message', answer);
     to.addEventListener('error', fail);
     to.postMessage({ id, buffer });
-  });
-}
-
-function script(name: string): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const tag = document.createElement('script');
-    tag.src = assetUrl(name);
-    tag.onload = () => resolve();
-    tag.onerror = () => reject(new Error('No se ha podido cargar el decodificador'));
-    document.head.appendChild(tag);
   });
 }

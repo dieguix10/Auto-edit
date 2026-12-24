@@ -20,6 +20,8 @@ export interface VideoEngine {
   readonly canColor: boolean;
 
   probe(uri: string): Promise<ProbeResult>;
+  /** Convierte un vídeo que `probe` da por ilegible en otro que sí se lee, y devuelve su dirección temporal. */
+  adapt?(uri: string, options: TaskOptions): Promise<string>;
   analyze(uri: string, media: Pick<MediaItem, 'kind' | 'duration' | 'hasAudio'>, options: TaskOptions): Promise<Analysis>;
   /** Duración y pulso de una canción importada. */
   readMusic(uri: string): Promise<MusicInfo>;
@@ -55,6 +57,8 @@ export interface ProbeResult {
   /** false si el dispositivo no puede decodificar el vídeo. */
   playable: boolean;
   codec: string | null;
+  /** Formato exacto, para poder diagnosticar un vídeo que no se abre. */
+  detail?: string;
 }
 
 /** El montaje completo, listo para dibujarse y oírse. Lo consumen la vista previa y la exportación. */
