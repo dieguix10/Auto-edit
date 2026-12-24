@@ -4,35 +4,36 @@ import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { feature } from '@/core/features';
 import { clock, plural } from '@/core/format';
-import { changeDuration, changeStyle, DURATIONS, STYLE_ORDER, STYLES } from '@/core/styles';
-import type { EditSettings, MediaItem, StyleId } from '@/core/types';
+import { changeDuration, changeStyle, DURATIONS } from '@/core/styles';
+import type { EditSettings, MediaItem } from '@/core/types';
 import { usePresets } from '@/data/presets';
 import { useProject, useProjects } from '@/data/projects';
 import { engine } from '@/engine/engine';
 import { MaterialCell } from '@/features/media/MaterialCell';
 import { ColorPanel } from '@/features/studio/ColorPanel';
 import { describe } from '@/features/studio/describe';
+import { EffectsPanel } from '@/features/studio/EffectsPanel';
 import { MusicPanel } from '@/features/studio/MusicPanel';
 import { RhythmPanel, SearchPanel } from '@/features/studio/RulesPanel';
+import { SoundPanel } from '@/features/studio/SoundPanel';
+import { StylePicker } from '@/features/studio/StylePicker';
 import { TitlePanel } from '@/features/studio/TitlePanel';
 import { TransitionPanel } from '@/features/studio/TransitionPanel';
 import { Button } from '@/ui/Button';
 import { ConfirmSheet } from '@/ui/ConfirmSheet';
 import { Fold } from '@/ui/Fold';
 import { FormatPicker } from '@/ui/FormatPicker';
-import { success, tick } from '@/ui/haptics';
+import { success } from '@/ui/haptics';
 import { NotFound } from '@/ui/NotFound';
 import { Notice } from '@/ui/Notice';
-import { RhythmStrip } from '@/ui/RhythmStrip';
 import { Screen } from '@/ui/Screen';
 import { Group, Pending, Row, Section } from '@/ui/Section';
 import { Segmented } from '@/ui/Segmented';
 import { Sheet } from '@/ui/Sheet';
-import { Tap } from '@/ui/Tap';
 import { Text } from '@/ui/Text';
 import { color, font, radius, space } from '@/ui/theme';
 
-type Panel = 'music' | 'transitions' | 'color' | 'title' | 'search' | 'rhythm';
+type Panel = 'music' | 'sound' | 'transitions' | 'color' | 'effects' | 'title' | 'search' | 'rhythm';
 
 export default function AutoEditor() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -60,11 +61,14 @@ export default function AutoEditor() {
       footer={<Button label={project.timeline ? 'Volver a montar' : 'Crear montaje'} onPress={() => (project.timeline ? setConfirming(true) : start())} />}
     >
       <Section title="Estilo">
-        <View style={styles.styles} accessibilityRole="radiogroup" accessibilityLabel="Estilo">
-          {STYLE_ORDER.map((s) => (
-            <StyleCard key={s} id={s} active={settings.style === s} settings={settings} onPress={() => replace(engine.canCompose ? changeStyle(settings, s) : { ...settings, style: s })} />
-          ))}
-        </View>
+        <StylePicker
+          settings={settings}
+          auto={engine.canCompose}
+          onChange={(s) => {
+            if (!s) set({ autoStyle: true });
+            else replace({ ...(engine.canCompose ? changeStyle(settings, s) : { ...settings, style: s }), autoStyle: false });
+          }}
+        />
       </Section>
 
       <Section title="Duración">
@@ -76,11 +80,21 @@ export default function AutoEditor() {
       </Section>
 
       <Section title="A tu gusto">
+        {settings.autoStyle ? (
+          <Text variant="small" tone="faint">
+            Lo que cambies aquí se respeta. El resto lo pondrá el estilo que elija.
+          </Text>
+        ) : null}
         <View style={{ gap: space.s }}>
           {engine.canCompose ? (
-            <Fold icon="music" title="Música" {...fold('music')}>
-              <MusicPanel {...panel} rules />
-            </Fold>
+            <>
+              <Fold icon="music" title="Música" {...fold('music')}>
+                <MusicPanel {...panel} rules />
+              </Fold>
+              <Fold icon="sound" title="Efectos de sonido" {...fold('sound')}>
+                <SoundPanel {...panel} />
+              </Fold>
+            </>
           ) : null}
           <Fold icon="cuts" title="Transiciones" {...fold('transitions')}>
             <TransitionPanel {...panel} kinds={engine.canCompose} />
@@ -89,6 +103,9 @@ export default function AutoEditor() {
             <>
               <Fold icon="color" title="Color" {...fold('color')}>
                 <ColorPanel {...panel} sample={{ media: cover, time: cover.duration / 2 }} />
+              </Fold>
+              <Fold icon="effects" title="Efectos" {...fold('effects')}>
+                <EffectsPanel {...panel} sample={{ media: cover, time: cover.duration / 2 }} />
               </Fold>
               <Fold icon="captions" title="Título" {...fold('title')}>
                 <TitlePanel {...panel} />
@@ -136,31 +153,6 @@ export default function AutoEditor() {
   );
 }
 
-function StyleCard({ id, active, settings, onPress }: { id: StyleId; active: boolean; settings: EditSettings; onPress: () => void }) {
-  const style = STYLES[id];
-  return (
-    <Tap
-      accessibilityRole="radio"
-      accessibilityState={{ checked: active }}
-      onPress={() => {
-        tick();
-        onPress();
-      }}
-      style={[styles.card, active && styles.active]}
-    >
-      <View style={{ gap: 2, flex: 1 }}>
-        <Text variant="label" tone={active ? 'text' : 'dim'}>
-          {style.name}
-        </Text>
-        <Text variant="small" tone={active ? 'dim' : 'faint'}>
-          {style.summary}
-        </Text>
-      </View>
-      <RhythmStrip style={id} transitions={settings.transitions} pace={active ? settings.pace : 1} height={12} active={active} />
-    </Tap>
-  );
-}
-
 function SaveSheet({ visible, settings, onClose }: { visible: boolean; settings: EditSettings; onClose: () => void }) {
   const save = usePresets((s) => s.save);
   const [name, setName] = useState('');
@@ -168,7 +160,7 @@ function SaveSheet({ visible, settings, onClose }: { visible: boolean; settings:
     <Sheet visible={visible} onClose={onClose}>
       <View style={styles.saveText}>
         <Text variant="title">Guardar estilo</Text>
-        <Text tone="dim">Lo tendrás en Plantillas para otros proyectos. No incluye el título ni la música o la LUT que hayas importado.</Text>
+        <Text tone="dim">Lo tendrás en Plantillas para otros proyectos. No incluye el texto del título ni los archivos que hayas importado.</Text>
       </View>
       <TextInput
         value={name}
@@ -195,9 +187,6 @@ function SaveSheet({ visible, settings, onClose }: { visible: boolean; settings:
 }
 
 const styles = StyleSheet.create({
-  styles: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s },
-  card: { flexGrow: 1, flexBasis: '46%', minHeight: 126, paddingVertical: 14, paddingHorizontal: 12, borderRadius: radius.m, backgroundColor: color.surface, gap: space.m, borderWidth: 1, borderColor: 'transparent' },
-  active: { backgroundColor: color.raised, borderColor: color.line },
   saveText: { gap: space.s, paddingBottom: space.m, paddingTop: space.s },
   input: { height: 50, borderRadius: radius.m, backgroundColor: color.raised, paddingHorizontal: space.l, color: color.text, fontFamily: font.regular, fontSize: 16, marginBottom: space.s },
 });

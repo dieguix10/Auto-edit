@@ -21,7 +21,7 @@ export default function Capabilities() {
     <Screen title="Qué hace y qué no">
       <Text tone="dim">
         {engine.canCompose
-          ? 'La inteligencia artificial reconoce qué aparece en la imagen. Elegir los tramos, cortar a ritmo y quitar pausas se hace con mediciones y reglas.'
+          ? 'La inteligencia artificial reconoce qué aparece en la imagen. Elegir los tramos, darles estructura, cortar a ritmo y quitar pausas se hace con mediciones y reglas.'
           : 'En esta versión, la edición automática funciona con mediciones de la imagen y reglas de montaje, sin inteligencia artificial.'}
       </Text>
       {GROUPS.map(({ kind, title }) => {

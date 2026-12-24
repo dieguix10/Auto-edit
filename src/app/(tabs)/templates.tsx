@@ -1,43 +1,48 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { TEMPLATES } from '@/core/styles';
+import { CATEGORIES, TEMPLATES, type CategoryId } from '@/core/templates';
 import { usePresets, type Preset } from '@/data/presets';
 import { TemplateCard } from '@/features/media/TemplateCard';
 import { IconButton } from '@/ui/Button';
+import { Chips } from '@/ui/Chips';
 import { ConfirmSheet } from '@/ui/ConfirmSheet';
 import { Section } from '@/ui/Section';
 import { TabPage } from '@/ui/TabPage';
-import { Text } from '@/ui/Text';
-import { space } from '@/ui/theme';
+import { MAX_WIDTH, space } from '@/ui/theme';
+
+const ALL = 'all';
 
 export default function Templates() {
   const { presets, remove } = usePresets();
+  const [category, setCategory] = useState<CategoryId | typeof ALL>(ALL);
   const [target, setTarget] = useState<Preset | null>(null);
-  const included = TEMPLATES.map((t) => <TemplateCard key={t.id} template={t} width="100%" onPress={() => router.push(`/project/new?template=${t.id}`)} />);
+  const { width } = useWindowDimensions();
+  const card = (Math.min(width, MAX_WIDTH) - space.gutter * 2 - space.m) / 2;
+  const shown = TEMPLATES.filter((t) => category === ALL || t.category === category);
   return (
     <TabPage title="Plantillas">
-      <Text tone="dim">Cada barra es un plano. Cuanto más estrecha, más rápido el corte. Podrás cambiar cualquier ajuste antes de montar.</Text>
       {presets.length > 0 ? (
-        <>
-          <Section title="Tus estilos">
-            <View style={{ gap: space.m }}>
-              {presets.map((p) => (
-                <View key={p.id}>
-                  <TemplateCard template={p} width="100%" onPress={() => router.push(`/project/new?preset=${p.id}`)} />
-                  <IconButton icon="trash" size={17} label={`Eliminar ${p.name}`} onPress={() => setTarget(p)} style={{ position: 'absolute', right: 6, bottom: 6 }} />
-                </View>
-              ))}
-            </View>
-          </Section>
-          <Section title="Incluidas">
-            <View style={{ gap: space.m }}>{included}</View>
-          </Section>
-        </>
-      ) : (
-        <View style={{ gap: space.m }}>{included}</View>
-      )}
+        <Section title="Tus estilos">
+          <View style={styles.grid}>
+            {presets.map((p) => (
+              <View key={p.id}>
+                <TemplateCard template={p} width={card} onPress={() => router.push(`/project/new?preset=${p.id}`)} />
+                <IconButton icon="trash" size={16} label={`Eliminar ${p.name}`} onPress={() => setTarget(p)} style={styles.remove} />
+              </View>
+            ))}
+          </View>
+        </Section>
+      ) : null}
+      <View style={{ gap: space.l }}>
+        <Chips label="Categoría" value={category} onChange={setCategory} options={[{ value: ALL, label: 'Todas' }, ...CATEGORIES.map((c) => ({ value: c.id, label: c.name }))]} />
+        <View style={styles.grid}>
+          {shown.map((t) => (
+            <TemplateCard key={t.id} template={t} width={card} onPress={() => router.push(`/project/new?template=${t.id}`)} />
+          ))}
+        </View>
+      </View>
       <ConfirmSheet
         visible={target != null}
         title={`¿Eliminar «${target?.name}»?`}
@@ -49,3 +54,8 @@ export default function Templates() {
     </TabPage>
   );
 }
+
+const styles = StyleSheet.create({
+  grid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space.m, rowGap: space.xl },
+  remove: { position: 'absolute', right: 6, top: 6, width: 34, height: 34, backgroundColor: 'rgba(0,0,0,0.6)' },
+});

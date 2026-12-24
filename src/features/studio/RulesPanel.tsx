@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react';
 import { View } from 'react-native';
 
 import { seconds } from '@/core/format';
@@ -6,8 +5,9 @@ import { effectiveStyle } from '@/core/planner';
 import { STYLES } from '@/core/styles';
 import { engine } from '@/engine/engine';
 import { Chips } from '@/ui/Chips';
+import { Field } from '@/ui/Field';
+import { Segmented } from '@/ui/Segmented';
 import { Slider } from '@/ui/Slider';
-import { Text } from '@/ui/Text';
 import { Toggle } from '@/ui/Toggle';
 import { space } from '@/ui/theme';
 
@@ -24,9 +24,11 @@ export function SearchPanel({ settings, set }: PanelProps) {
           onChange={(subject) => set({ subject })}
           options={[
             { value: 'any', label: 'Cualquiera' },
-            { value: 'vehicle', label: 'Coches y motos' },
             { value: 'person', label: 'Personas' },
             { value: 'animal', label: 'Animales' },
+            { value: 'food', label: 'Comida' },
+            { value: 'vehicle', label: 'Vehículos' },
+            { value: 'object', label: 'Objetos' },
           ]}
         />
       </Field>
@@ -43,6 +45,20 @@ export function SearchPanel({ settings, set }: PanelProps) {
           ]}
         />
       </Field>
+      {engine.canCompose ? (
+        <Field label="Si una toma no tiene la forma del vídeo">
+          <Segmented
+            label="Cómo se ajusta la imagen"
+            value={settings.fit}
+            onChange={(fit) => set({ fit })}
+            options={[
+              { value: 'fill', label: 'Recortar' },
+              { value: 'blur', label: 'Fondo difuso' },
+              { value: 'black', label: 'Fondo negro' },
+            ]}
+          />
+        </Field>
+      ) : null}
       <View style={{ gap: space.xs }}>
         <Toggle label="Evitar planos repetidos" detail="Descarta encuadres que se parecen" value={settings.variety} onChange={(variety) => set({ variety })} />
         <Toggle label="Evitar temblores" detail="Baja la nota de los tramos movidos" value={settings.steady} onChange={(steady) => set({ steady })} />
@@ -105,6 +121,7 @@ export function RhythmPanel({ settings, set, drag, begin }: PanelProps) {
           value={settings.order}
           onChange={(order) => set({ order })}
           options={[
+            { value: 'story', label: 'Como una historia' },
             { value: 'date', label: 'Por fecha' },
             { value: 'import', label: 'Como los elegí' },
             { value: 'mixed', label: 'Alternando tomas' },
@@ -112,17 +129,12 @@ export function RhythmPanel({ settings, set, drag, begin }: PanelProps) {
           ]}
         />
       </Field>
-    </View>
-  );
-}
-
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <View style={{ gap: space.s }}>
-      <Text variant="small" tone="dim">
-        {label}
-      </Text>
-      {children}
+      {cuts ? (
+        <View style={{ gap: space.xs }}>
+          <Toggle label="Que vaya a más" detail="Empieza con calma, rompe con la música y cierra despacio" value={settings.arc} onChange={(arc) => set({ arc })} />
+          {engine.canCompose ? <Toggle label="Cámara lenta en la acción" detail="Frena en el instante de más movimiento" value={settings.ramps} onChange={(ramps) => set({ ramps })} /> : null}
+        </View>
+      ) : null}
     </View>
   );
 }

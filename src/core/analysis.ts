@@ -5,7 +5,7 @@ import type { StyleProfile } from './styles';
 export const GRID = { width: 48, height: 27 } as const;
 export const MAX_SAMPLES = 240;
 /** Sube cuando cambia lo que se mide, para volver a mirar los archivos antiguos. */
-export const ANALYSIS_VERSION = 2;
+export const ANALYSIS_VERSION = 3;
 
 /** Reparte los instantes de muestreo: tres por segundo, con un tope por archivo. */
 export function sampleTimes(duration: number): number[] {
@@ -97,12 +97,15 @@ export function scoreSamples(samples: FrameSample[], style: StyleProfile, scale?
   });
 }
 
+/** Lo que interesa de cada tipo cuando no se pide nada: una silla de fondo no hace interesante un plano. */
+const INTEREST: Record<SubjectKind, number> = { person: 1, animal: 1, food: 0.8, vehicle: 0.9, object: 0.25 };
+
 /** Cuánto se ve lo que se busca en un instante, de 0 a 1. */
 export function subjectPresence(sightings: Sighting[] | null | undefined, t: number, wanted: 'any' | SubjectKind): number {
   let best = 0;
   for (const s of sightings ?? []) {
     if (Math.abs(s.t - t) > 0.9 || (wanted !== 'any' && s.kind !== wanted)) continue;
-    best = Math.max(best, Math.min(1, s.score * 1.2) * Math.min(1, Math.sqrt(s.box[2] * s.box[3]) * 1.7));
+    best = Math.max(best, Math.min(1, s.score * 1.2) * Math.min(1, Math.sqrt(s.box[2] * s.box[3]) * 1.7) * (wanted === 'any' ? INTEREST[s.kind] : 1));
   }
   return best;
 }
@@ -158,6 +161,7 @@ export class FrameMeter {
     const pixels = width * height;
     const gray = new Uint8Array(pixels);
     let color = 0;
+    const rgb = [0, 0, 0];
     let sum = 0;
     let squares = 0;
     const cells = new Array<number>(12).fill(0);
@@ -170,6 +174,9 @@ export class FrameMeter {
       sum += v;
       squares += v * v;
       color += Math.max(r, g, b) - Math.min(r, g, b);
+      rgb[0] += r;
+      rgb[1] += g;
+      rgb[2] += b;
       const x = i % width;
       const y = (i - x) / width;
       cells[Math.floor(y / 9) * 4 + Math.floor(x / 12)] += v;
@@ -187,6 +194,7 @@ export class FrameMeter {
       color: round(color / pixels / 255),
       shake: round(shake),
       look: cells.map((c) => Math.round(c / 108)),
+      rgb: rgb.map((v) => round(v / pixels / 255)) as [number, number, number],
     };
   }
 }

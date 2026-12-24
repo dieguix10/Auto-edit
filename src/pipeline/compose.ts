@@ -1,8 +1,12 @@
 import { resolveGrade, type Lut } from '@/core/color';
+import { matchGains } from '@/core/match';
+import { beatTimes } from '@/core/music';
 import { aspectOf } from '@/core/output';
 import type { Shot } from '@/core/scene';
 import { duckCurve } from '@/core/sound';
-import { clipEdges, speedOf } from '@/core/timeline';
+import { placeSounds } from '@/core/soundscape';
+import { clipEdges, clipOffsets, speedOf } from '@/core/timeline';
+import { transitionsOf } from '@/core/transitions';
 import type { Clip, EditSettings, MediaItem } from '@/core/types';
 import type { Montage } from '@/engine/types';
 
@@ -18,41 +22,54 @@ export interface Sources {
  * Un archivo que falta queda con `uri` vacía: la vista previa lo enseña en negro y la exportación avisa.
  */
 export async function composeMontage(clips: Clip[], media: MediaItem[], settings: EditSettings, sources: Sources): Promise<Montage> {
-  const { music, color } = settings;
-  const [uris, musicUri, table] = await Promise.all([
+  const { music, color, design, overlays } = settings;
+  const pictures = overlays.flatMap((o) => (o.kind === 'image' && o.ref ? [o.ref] : []));
+  const [uris, musicUri, table, images] = await Promise.all([
     Promise.all(media.map(async (m) => [m.id, await sources.resolveUri(m.ref)] as const)).then((pairs) => new Map(pairs)),
     music?.ref ? sources.resolveUri(music.ref) : music?.track ? sources.trackUri(music.track) : null,
     color.lut ? sources.loadLut(color.lut.ref).catch(() => null) : null,
+    Promise.all(pictures.map(async (ref) => [ref, await sources.resolveUri(ref)] as const)).then((pairs) => Object.fromEntries(pairs)),
   ]);
   const byId = new Map(media.map((m) => [m.id, m]));
-  const edges = clipEdges(clips, settings.transition, settings.transitions);
+  const edges = clipEdges(clips, transitionsOf(clips, settings), settings.transitions);
+  const gains = matchGains(clips, media, color.match);
   const shots = clips.map((clip, i): Shot => {
     const item = byId.get(clip.mediaId);
+    const photo = item?.kind === 'photo';
     return {
       kind: item?.kind ?? 'video',
       uri: uris.get(clip.mediaId) ?? '',
       start: clip.start,
       duration: clip.duration,
-      speed: item?.kind === 'photo' ? 1 : speedOf(clip),
+      speed: photo ? 1 : speedOf(clip),
+      ramp: photo ? null : (clip.ramp ?? null),
       volume: (clip.volume ?? 1) * settings.sourceVolume,
       aspect: item && item.width > 0 && item.height > 0 ? item.width / item.height : 16 / 9,
       framing: clip.framing ?? null,
       text: clip.text?.trim() || null,
-      in: edges[i].in,
-      out: edges[i].out,
+      effect: clip.effect ?? null,
+      gain: gains[i],
+      date: item?.capturedAt ?? null,
+      ...edges[i],
     };
   });
+  const title = settings.title?.text.trim() ? settings.title : null;
+  const beats = beatTimes(music, 8);
   return {
     aspect: aspectOf(settings.format),
     shots,
-    transition: settings.transition,
-    title: settings.title?.text.trim() ? settings.title : null,
+    fit: settings.fit,
+    effects: settings.effects,
+    beat: music?.bpm ? { first: beats[0] ?? 0, step: 60 / music.bpm } : null,
+    title,
+    overlays,
+    images,
     grade: resolveGrade(color),
     lut: table ? { table, amount: color.amount } : null,
     music: music && musicUri ? { uri: musicUri, start: music.start, duration: music.duration, volume: music.volume } : null,
-    duck:
-      music && settings.duck
-        ? duckCurve(shots.map((s, i) => ({ ...s, profile: byId.get(clips[i].mediaId)?.sound })))
-        : null,
+    duck: music && settings.duck ? duckCurve(shots.map((s, i) => ({ ...s, profile: byId.get(clips[i].mediaId)?.sound }))) : null,
+    cues: placeSounds({ clips, offsets: clipOffsets(clips), edges, design, hasTitle: title != null }),
+    cueLevel: design.level,
+    ambience: design.ambience && design.ambienceLevel > 0 ? { id: design.ambience, volume: design.ambienceLevel } : null,
   };
 }

@@ -5,19 +5,25 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { preciseClock, seconds } from '@/core/format';
 import { createId } from '@/core/id';
+import { aspectOf } from '@/core/output';
 import { alignToBeat } from '@/core/planner';
+import { itemSpan } from '@/core/scene';
 import { canSplit, clipOffsets, locate, moveClip, removeClip, splitAt, totalDuration, trimClip } from '@/core/timeline';
-import type { Clip, Project } from '@/core/types';
+import type { Clip, OverlayItem, Project } from '@/core/types';
 import { useProject } from '@/data/projects';
 import { engine } from '@/engine/engine';
 import { ClipPanel } from '@/features/editor/ClipPanel';
+import { LayersPanel } from '@/features/editor/LayersPanel';
+import { LayerStage } from '@/features/editor/LayerStage';
 import { EditorTabs, type EditorTab } from '@/features/editor/Tabs';
 import { Timeline, type TimelineHandle } from '@/features/editor/Timeline';
 import { TrimBar, type Edge } from '@/features/editor/TrimBar';
 import { useTimelineHistory } from '@/features/editor/useTimelineHistory';
 import { MontagePlayer, type PlayerHandle } from '@/features/player/MontagePlayer';
 import { ColorPanel } from '@/features/studio/ColorPanel';
+import { EffectsPanel } from '@/features/studio/EffectsPanel';
 import { MusicPanel } from '@/features/studio/MusicPanel';
+import { SoundPanel } from '@/features/studio/SoundPanel';
 import { TitlePanel } from '@/features/studio/TitlePanel';
 import { TransitionPanel } from '@/features/studio/TransitionPanel';
 import { Button, IconButton } from '@/ui/Button';
@@ -49,6 +55,7 @@ function Editor({ project }: { project: Project }) {
   const [time, setTime] = useState(0);
   const [selected, setSelected] = useState<string | null>(clips[0]?.id ?? null);
   const [tab, setTab] = useState<EditorTab>('cut');
+  const [layer, setLayer] = useState<string | null>(null);
   const history = useTimelineHistory(project);
   const { settings } = project;
 
@@ -120,10 +127,27 @@ function Editor({ project }: { project: Project }) {
   const inner = width - space.gutter * 2;
   const onClips = tab === 'cut' || tab === 'clip';
   const panel = { settings, set: history.applySettings, drag: history.previewSettings, begin: history.checkpoint };
+  const sample = { media: media ?? project.media[0], time: clip ? clip.start + clip.duration / 2 : 0 };
+  const pauseAll = () => player.current?.pause();
+  const { overlays } = settings;
+  const shown = overlays.filter((o) => {
+    const { from, to } = itemSpan(o, total);
+    return now >= from - 0.01 && now <= to + 0.01;
+  });
+  const aspect = aspectOf(settings.format);
+  const frameWidth = Math.min(inner, stage * aspect);
+  const selectLayer = (item: OverlayItem | null) => {
+    setLayer(item?.id ?? null);
+    if (!item) return;
+    // Pasada la entrada, para verla ya en su sitio.
+    const { from, to } = itemSpan(item, total);
+    if (now < from + 0.5 || now > to - 0.3) goTo(Math.min(total, Math.max(from, Math.min(from + 1.5, to - 0.3))));
+    else pauseAll();
+  };
   const openTab = (next: EditorTab) => {
     setTab(next);
     // El título solo se ve al principio: se lleva allí la vista previa para no escribir a ciegas.
-    if (next === 'title') goTo(0);
+    if (next === 'title') goTo(Math.min(1.2, total));
   };
 
   return (
@@ -154,6 +178,17 @@ function Editor({ project }: { project: Project }) {
             maxHeight={stage}
             onTime={onTime}
             onPlaying={setPlaying}
+          />
+        ) : null}
+        {tab === 'layers' && stage > 0 && !playing && clips.length > 0 ? (
+          <LayerStage
+            width={frameWidth}
+            height={frameWidth / aspect}
+            items={shown}
+            selected={layer}
+            onSelect={setLayer}
+            onBegin={history.checkpoint}
+            onChange={(id, patch) => history.previewSettings({ overlays: overlays.map((o) => (o.id === id ? { ...o, ...patch } : o)) })}
           />
         ) : null}
       </View>
@@ -238,7 +273,7 @@ function Editor({ project }: { project: Project }) {
           {tab === 'clip' && clip && media ? <ClipPanel key={clip.id} clip={clip} clips={clips} media={media} settings={settings} history={history} /> : null}
           {tab === 'music' ? (
             <>
-              <MusicPanel {...panel} onListen={() => player.current?.pause()} />
+              <MusicPanel {...panel} onListen={pauseAll} />
               {settings.music?.bpm ? (
                 <Button
                   label="Ajustar los cortes a esta música"
@@ -248,7 +283,21 @@ function Editor({ project }: { project: Project }) {
               ) : null}
             </>
           ) : null}
-          {tab === 'color' ? <ColorPanel {...panel} sample={{ media: media ?? project.media[0], time: clip ? clip.start + clip.duration / 2 : 0 }} /> : null}
+          {tab === 'color' ? <ColorPanel {...panel} sample={sample} /> : null}
+          {tab === 'effects' ? <EffectsPanel {...panel} sample={sample} /> : null}
+          {tab === 'sound' ? <SoundPanel {...panel} onListen={pauseAll} /> : null}
+          {tab === 'layers' ? (
+            <LayersPanel
+              items={overlays}
+              selected={layer}
+              time={now}
+              total={total}
+              onSelect={selectLayer}
+              set={(next) => history.applySettings({ overlays: next })}
+              drag={(next) => history.previewSettings({ overlays: next })}
+              begin={history.checkpoint}
+            />
+          ) : null}
           {tab === 'title' ? <TitlePanel {...panel} /> : null}
           {tab === 'transitions' ? <TransitionPanel {...panel} kinds={engine.canCompose} /> : null}
         </ScrollView>

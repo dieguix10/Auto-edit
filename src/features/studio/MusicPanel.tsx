@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { clock } from '@/core/format';
-import { chooseTrack, TRACKS } from '@/core/music';
+import { chooseTrack, placeDrop, TRACKS } from '@/core/music';
 import { STYLES } from '@/core/styles';
 import type { MusicChoice } from '@/core/types';
 import { audition, stopAudition } from '@/data/audition';
@@ -52,9 +52,8 @@ export function MusicPanel({ settings, set, drag, begin, rules, onListen }: Pane
       const uri = await resolveUri(ref);
       if (!uri) throw new Error('No se ha podido copiar la canción.');
       const info = await engine.readMusic(uri);
-      set({
-        music: { track: null, ref, name: picked.name.replace(/\.[^.]+$/, ''), duration: info.duration, bpm: info.bpm, offset: info.offset, start: 0, volume: music?.volume ?? 0.8 },
-      });
+      const song = { track: null, ref, name: picked.name.replace(/\.[^.]+$/, ''), duration: info.duration, bpm: info.bpm, offset: info.offset, start: 0, volume: music?.volume ?? 0.8, drop: info.drop };
+      set({ music: placeDrop(song, settings.targetDuration) });
     } catch (e) {
       if (ref) void deleteFile(ref);
       setError(errorMessage(e));
@@ -143,7 +142,7 @@ export function MusicPanel({ settings, set, drag, begin, rules, onListen }: Pane
       <Slider label="Sonido de tus vídeos" value={settings.sourceVolume} min={0} max={1.5} origin={1} onBegin={begin} onChange={(sourceVolume) => drag({ sourceVolume })} />
       {music ? <Toggle label="Bajar la música cuando alguien habla" value={settings.duck} onChange={(duck) => set({ duck })} /> : null}
       <Text variant="small" tone="faint">
-        Las ocho pistas incluidas están generadas para AutoCut, sin fragmentos de otras canciones. Si importas una, asegúrate de poder publicarla.
+        Las doce pistas incluidas están generadas para AutoCut, sin fragmentos de otras canciones. Si importas una, asegúrate de poder publicarla.
       </Text>
     </View>
   );

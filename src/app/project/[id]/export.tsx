@@ -10,6 +10,7 @@ import * as mediaStore from '@/data/mediaStore';
 import { usePreferences, type Preferences } from '@/data/preferences';
 import { useProject, useProjects } from '@/data/projects';
 import { sources } from '@/data/sources';
+import { useTaste } from '@/data/taste';
 import { engine } from '@/engine/engine';
 import { EngineError, errorMessage } from '@/engine/types';
 import { projectCover } from '@/features/media/ProjectCard';
@@ -78,7 +79,9 @@ export default function Export() {
         await mediaStore.deleteFile(record.ref);
         return;
       }
-      update(project.id, { exports: [record, ...latest.exports] });
+      // Exportar es la señal de que el montaje está como se quería: es el momento de aprender de los cambios.
+      if (latest.proposal) useTaste.getState().learn(latest.proposal, timeline);
+      update(project.id, { exports: [record, ...latest.exports], proposal: null });
       success();
       router.replace({ pathname: '/exported/[projectId]/[exportId]', params: { projectId: project.id, exportId: record.id, warning: warnings.join(' ') } });
     } catch (e) {

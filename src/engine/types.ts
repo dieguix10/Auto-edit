@@ -1,6 +1,7 @@
 import type { Grade, Lut } from '@/core/color';
-import type { Shot } from '@/core/scene';
-import type { FrameRate, FrameSample, MediaItem, Sighting, SoundProfile, TitleSettings, TransitionKind } from '@/core/types';
+import type { Stage } from '@/core/scene';
+import type { Cue } from '@/core/soundscape';
+import type { AmbienceId, FrameRate, FrameSample, MediaItem, Sighting, SoundProfile } from '@/core/types';
 
 /**
  * Contrato entre la app y el procesamiento de vídeo.
@@ -13,7 +14,7 @@ export interface VideoEngine {
   readonly limitation: string | null;
   readonly canAnalyze: boolean;
   readonly canExport: boolean;
-  /** Música, color, títulos, velocidad y encuadre. Sin esto, la app los enseña como pendientes. */
+  /** Música, efectos, capas, títulos, velocidad y encuadre. Sin esto, la app los enseña como pendientes. */
   readonly canCompose: boolean;
   /** El color necesita la tarjeta gráfica; si falta, todo lo demás funciona. */
   readonly canColor: boolean;
@@ -36,6 +37,8 @@ export interface MusicInfo {
   duration: number;
   bpm: number | null;
   offset: number;
+  /** Segundo en el que la canción rompe, si se distingue. */
+  drop: number | null;
 }
 
 export interface TaskOptions {
@@ -55,17 +58,18 @@ export interface ProbeResult {
 }
 
 /** El montaje completo, listo para dibujarse y oírse. Lo consumen la vista previa y la exportación. */
-export interface Montage {
-  /** Ancho entre alto de la salida. */
-  aspect: number;
-  shots: Shot[];
-  transition: TransitionKind;
-  title: TitleSettings | null;
+export interface Montage extends Stage {
   grade: Grade;
   lut: { table: Lut; amount: number } | null;
   music: { uri: string; start: number; duration: number; volume: number } | null;
   /** Volumen de la música cada décima de segundo, o null si no baja. */
   duck: number[] | null;
+  /** Efectos de sonido ya colocados y su volumen general. */
+  cues: Cue[];
+  cueLevel: number;
+  ambience: { id: AmbienceId; volume: number } | null;
+  /** Direcciones de las imágenes propias que se usan como capa. */
+  images: Record<string, string | null>;
 }
 
 export interface RenderJob {

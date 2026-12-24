@@ -1,32 +1,37 @@
 import { router } from 'expo-router';
-import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import type { ReactNode } from 'react';
+import { ScrollView, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { bytes, clock } from '@/core/format';
-import { TEMPLATES } from '@/core/styles';
+import { STYLE_ORDER } from '@/core/styles';
+import { STARTS, TEMPLATES } from '@/core/templates';
 import type { Project } from '@/core/types';
 import { useRecentExports, useRecentProjects } from '@/data/projects';
-import { projectCover, ProjectCard, projectSummary } from '@/features/media/ProjectCard';
+import { StartTile } from '@/features/home/StartTile';
+import { StylePoster } from '@/features/home/StylePoster';
+import { projectCover, ProjectCard } from '@/features/media/ProjectCard';
 import { TemplateCard } from '@/features/media/TemplateCard';
-import { Button, IconButton } from '@/ui/Button';
 import { Mark } from '@/ui/Mark';
 import { MediaThumb } from '@/ui/MediaThumb';
 import { Section } from '@/ui/Section';
 import { Tap } from '@/ui/Tap';
-import { TeaserCar } from '@/ui/TeaserCar';
 import { Text } from '@/ui/Text';
 import { color, MAX_WIDTH, radius, space } from '@/ui/theme';
 
-const newProject = () => router.push('/project/new');
 const openProject = (p: Project) => router.push(p.timeline?.length ? `/project/${p.id}/editor` : `/project/${p.id}/auto`);
+
+/** Una de cada categoría, para que la portada enseñe variedad y no las primeras de la lista. */
+const FEATURED = ['party', 'noir', 'camcorder', 'wedding', 'one-color', 'reel', 'ad', 'memories', 'highlights', 'hook'].flatMap((id) => TEMPLATES.find((t) => t.id === id) ?? []);
 
 export default function Home() {
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
   const width = Math.min(windowWidth, MAX_WIDTH);
+  const poster = Math.round(width * 0.7);
   const projects = useRecentProjects();
   const exports = useRecentExports();
-  const [latest, ...older] = projects;
+  const latest = projects[0];
 
   return (
     <ScrollView style={styles.root} contentContainerStyle={[styles.content, { paddingTop: insets.top }]} showsVerticalScrollIndicator={false}>
@@ -35,21 +40,50 @@ export default function Home() {
           <Mark size={22} />
           <Text variant="heading">AutoCut</Text>
         </View>
-        {latest ? <IconButton icon="plus" label="Nuevo proyecto" onPress={newProject} style={styles.add} /> : null}
+        {latest ? <Resume project={latest} /> : null}
       </View>
 
-      {latest ? <Latest project={latest} width={width} /> : <Welcome width={width} />}
+      <View style={{ gap: space.gutter }}>
+        <Text variant="display" style={styles.question}>
+          ¿Qué quieres crear?
+        </Text>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          decelerationRate="fast"
+          snapToInterval={poster + space.m}
+          style={snapping}
+          contentContainerStyle={styles.posters}
+        >
+          {STYLE_ORDER.map((id) => (
+            <View key={id} style={snapPoint}>
+              <StylePoster id={id} width={poster} onPress={() => router.push(`/project/new?style=${id}`)} />
+            </View>
+          ))}
+        </ScrollView>
+        <View style={styles.starts}>
+          {STARTS.map((s) => (
+            <StartTile key={s.id} start={s} onPress={() => router.push(`/project/new?start=${s.id}`)} />
+          ))}
+        </View>
+      </View>
 
-      {older.length > 0 ? (
-        <Shelf title="Proyectos recientes">
-          {older.slice(0, 12).map((p) => (
+      {projects.length > 0 ? (
+        <Shelf title="Sigue donde lo dejaste">
+          {projects.slice(0, 12).map((p) => (
             <ProjectCard key={p.id} project={p} onPress={() => openProject(p)} />
           ))}
         </Shelf>
       ) : null}
 
+      <Shelf title="Plantillas" aside={<More onPress={() => router.navigate('/templates')} />}>
+        {FEATURED.map((t) => (
+          <TemplateCard key={t.id} template={t} width={148} onPress={() => router.push(`/project/new?template=${t.id}`)} />
+        ))}
+      </Shelf>
+
       {exports.length > 0 ? (
-        <Shelf title="Vídeos exportados">
+        <Shelf title="Vídeos terminados">
           {exports.slice(0, 12).map(({ project, record }) => (
             <Tap
               key={record.id}
@@ -66,62 +100,38 @@ export default function Home() {
         </Shelf>
       ) : null}
 
-      <Shelf title="Empezar con una plantilla">
-        {TEMPLATES.map((t) => (
-          <TemplateCard key={t.id} template={t} width={208} onPress={() => router.push(`/project/new?template=${t.id}`)} />
-        ))}
-      </Shelf>
+      <Text variant="small" tone="faint" style={styles.note}>
+        Todo se procesa en tu dispositivo. Tus vídeos no se suben a ningún sitio.
+      </Text>
     </ScrollView>
   );
 }
 
-function Welcome({ width }: { width: number }) {
-  return (
-    <View>
-      <View style={styles.car}>
-        <TeaserCar width={width} />
-      </View>
-      <View style={styles.welcome}>
-        <Text variant="display">Tus tomas,{'\n'}ya montadas</Text>
-        <Text tone="dim">Elige los vídeos. AutoCut mide cada toma, se queda con los mejores tramos y te entrega un montaje que puedes retocar.</Text>
-        <Button label="Nuevo proyecto" onPress={newProject} style={styles.start} />
-        <Text variant="small" tone="faint">
-          Todo se procesa en tu dispositivo.
-        </Text>
-      </View>
-    </View>
-  );
-}
-
-function Latest({ project, width }: { project: Project; width: number }) {
+/** Acceso directo al último proyecto, sin quitarle el sitio a lo que se puede crear. */
+function Resume({ project }: { project: Project }) {
   const cover = projectCover(project);
-  const inner = width - space.gutter * 2;
   return (
-    <View style={styles.latest}>
-      <Tap onPress={() => openProject(project)} accessibilityLabel={`Continuar con ${project.name}`} style={{ gap: space.l }}>
-        <MediaThumb media={cover.media} time={cover.time} style={{ width: inner, height: inner * 0.94, borderRadius: radius.l }} />
-        <View style={styles.latestText}>
-          <View style={{ flex: 1 }}>
-            <Text variant="title" numberOfLines={1}>
-              {project.name}
-            </Text>
-            <Text tone="dim">{projectSummary(project)}</Text>
-          </View>
-          <View style={styles.continue}>
-            <Text variant="label" tone="onLight">
-              {project.timeline?.length ? 'Continuar' : 'Montar'}
-            </Text>
-          </View>
-        </View>
-      </Tap>
-    </View>
+    <Tap onPress={() => openProject(project)} accessibilityLabel={`Seguir con ${project.name}`} style={styles.resume}>
+      <MediaThumb media={cover.media} time={cover.time} style={styles.resumeThumb} />
+      <Text variant="label">Seguir</Text>
+    </Tap>
   );
 }
 
-function Shelf({ title, children }: { title: string; children: React.ReactNode }) {
+function More({ onPress }: { onPress: () => void }) {
+  return (
+    <Tap onPress={onPress} hitSlop={12} accessibilityLabel="Ver todas las plantillas" style={{ paddingRight: space.gutter }}>
+      <Text variant="label" tone="beam">
+        Ver todas
+      </Text>
+    </Tap>
+  );
+}
+
+function Shelf({ title, aside, children }: { title: string; aside?: ReactNode; children: ReactNode }) {
   return (
     <View style={{ paddingLeft: space.gutter }}>
-      <Section title={title}>
+      <Section title={title} aside={aside}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.shelf}>
           {children}
         </ScrollView>
@@ -130,18 +140,21 @@ function Shelf({ title, children }: { title: string; children: React.ReactNode }
   );
 }
 
+/** En la web, el imán del carrusel lo pone el navegador. */
+const snapping = { flexGrow: 0, scrollSnapType: 'x mandatory', scrollPaddingLeft: space.gutter } as unknown as ViewStyle;
+const snapPoint = { scrollSnapAlign: 'start' } as unknown as ViewStyle;
+
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: color.bg },
   content: { width: '100%', maxWidth: MAX_WIDTH, alignSelf: 'center', paddingBottom: space.xxl, gap: 36 },
-  bar: { height: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: space.gutter, paddingRight: space.m, marginBottom: -24 },
+  bar: { height: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.gutter, marginBottom: -24 },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  add: { backgroundColor: color.raised, width: 36, height: 36 },
-  car: { marginTop: space.s },
-  welcome: { paddingHorizontal: space.gutter, gap: space.m, marginTop: -4 },
-  start: { marginTop: space.m, marginBottom: space.xs },
-  latest: { paddingHorizontal: space.gutter },
-  latestText: { flexDirection: 'row', alignItems: 'center', gap: space.m },
-  continue: { backgroundColor: color.text, borderRadius: radius.full, paddingHorizontal: 18, height: 38, justifyContent: 'center' },
+  resume: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 36, paddingLeft: 4, paddingRight: 14, borderRadius: radius.full, backgroundColor: color.raised },
+  resumeThumb: { width: 28, height: 28, borderRadius: 14 },
+  question: { paddingHorizontal: space.gutter, fontSize: 34, lineHeight: 39 },
+  posters: { gap: space.m, paddingHorizontal: space.gutter },
+  starts: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s, paddingHorizontal: space.gutter },
   shelf: { gap: space.m, paddingRight: space.gutter },
   export: { height: 150, borderRadius: radius.m },
+  note: { paddingHorizontal: space.gutter, textAlign: 'center' },
 });

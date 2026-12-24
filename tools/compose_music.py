@@ -226,6 +226,57 @@ class Song:
         e = env(n, 0.012, 0.14, 0.35, 0.08) if short else env(n, 0.35, 0.3, 0.9, 0.5)
         self.add("strings", at, w * e * 0.5, gain, pan)
 
+    def guitar(self, at, note, gain=1.0, pan=0.0, length=1.4, bright=0.5):
+        """Cuerda pulsada: un impulso de ruido que da vueltas y se apaga (Karplus-Strong)."""
+        n = int(length * SR)
+        period = SR / hz(note)
+        size = int(period)
+        burst = self.rng.uniform(-1, 1, size)
+        burst = filt(np.tile(burst, 3), "low", 1500 + 6500 * bright)[size : 2 * size]
+        burst -= burst.mean()
+        out = np.empty(n + size)
+        out[:size] = burst
+        keep = 0.996
+        for i in range(size, n + size, size):
+            last = out[i - size : i]
+            block = keep * 0.5 * (last + np.roll(last, 1))
+            out[i : i + size] = block[: len(out[i : i + size])]
+        # El periodo entero desafina un poco: se corrige cambiando la velocidad de lectura.
+        w = np.interp(np.arange(n) * size / period, np.arange(len(out)), out)
+        self.add("guitar", at, w * env(n, 0.001, 0.1, 1, 0.08) * 0.5, gain, pan)
+
+    def piano(self, at, beats, note, gain=1.0, pan=0.0, soft=0.6):
+        """Piano aditivo: parciales algo desafinados que se apagan antes cuanto más agudos."""
+        n = int((beats * self.beat + 1.6) * SR)
+        t = np.arange(n) / SR
+        f = hz(note)
+        out = np.zeros(n)
+        for k in range(1, 13):
+            fk = f * k * np.sqrt(1 + 0.0004 * k * k)
+            if fk > 12000:
+                break
+            level = np.exp(-(k - 1) * (0.34 + 0.4 * soft)) * (1 if k != 7 else 0.3)
+            fade = np.exp(-t * (0.7 + 0.32 * k) * (f / 262) ** 0.45)
+            out += level * fade * (np.sin(2 * np.pi * fk * t + k) + 0.5 * np.sin(2 * np.pi * fk * 1.0009 * t))
+        knock = filt(self.rng.normal(size=n), "low", 500) * np.exp(-t * 60) * 0.12
+        hold = np.where(t < beats * self.beat, 1, np.exp(-(t - beats * self.beat) * 5))
+        self.add("piano", at, (out * 0.3 + knock) * hold * np.minimum(t / 0.004, 1), gain, pan)
+
+    def slap(self, at, beats, note, gain=1.0):
+        """Bajo de dedo con el ataque marcado."""
+        n = int((beats * self.beat + 0.05) * SR)
+        t = np.arange(n) / SR
+        f = hz(note)
+        w = np.sin(2 * np.pi * f * t) + 0.55 * np.sin(4 * np.pi * f * t) * np.exp(-t * 6) + 0.35 * np.sin(6 * np.pi * f * t) * np.exp(-t * 11)
+        w += filt(self.rng.normal(size=n), "high", 1800) * np.exp(-t * 130) * 0.3
+        self.add("bass", at, np.tanh(w * 1.3) * env(n, 0.002, 0.25, 0.6, 0.04) * 0.5, gain)
+
+    def snap(self, at, gain=1.0, pan=0.1):
+        n = int(0.16 * SR)
+        t = np.arange(n) / SR
+        noise = filt(filt(self.rng.normal(size=n), "high", 1500), "low", 5200)
+        self.add("snare", at, noise * (np.exp(-t * 60) + 0.6 * np.where(t > 0.008, np.exp(-(t - 0.008) * 38), 0)) * 0.5, gain, pan)
+
     # --- mezcla ---
     def reverb(self, x, seconds, bright=6000):
         n = int(seconds * SR)
@@ -604,7 +655,162 @@ def deriva():
     s.save(s.master({"pad": 0.62, "bass": 0.9, "drums": 0.95, "snare": 0.8, "hats": 0.5, "keys": 0.6}, {"pad": 0.35, "keys": 0.5, "snare": 0.15, "fx": 0.3}, 2.4, 0.3, echo={"keys": (0.75, 0.35, 3)}))
 
 
-ALL = [medianoche, asfalto, horizonte, costa, pulso, domingo, cumbre, deriva]
+def up(note, octaves=1):
+    return note[:-1] + str(int(note[-1]) + octaves)
+
+
+def verbena():
+    """Disco y funk para fiestas. La menor, cuatro acordes que no paran."""
+    s = Song("verbena", 118, 40, 97)
+    chords = [("D", ["F4", "A4", "C5", "E5"]), ("G", ["F4", "A4", "B4", "D5"]), ("C", ["E4", "G4", "B4", "D5"]), ("A", ["E4", "G4", "C5", "E5"])]
+    roots = {"D": "D2", "G": "G1", "C": "C2", "A": "A1"}
+    chops = [0.5, 1.25, 1.5, 2.5, 3.0, 3.25, 3.75]
+    brass = [(0, 0.4, "A5"), (0.75, 0.4, "A5"), (1.5, 0.8, "C6"), (2.5, 0.4, "B5"), (3, 0.9, "G5"), (4, 0.4, "E5"), (4.75, 0.4, "G5"), (5.5, 1.6, "A5")]
+    for bar in range(40):
+        root, notes = chords[bar % 4]
+        b = bar * 4
+        full = 8 <= bar < 20 or bar >= 24
+        for at in chops:
+            for i, n in enumerate(notes):
+                s.guitar(b + at + i * 0.012, n, 0.55 if full else 0.42, -0.5 + i * 0.12, 0.16, 0.8)
+        if bar >= 2:
+            for k in range(4):
+                s.kick(b + k, 1.0 if full else 0.75, 50, 150, 0.3)
+        if bar >= 4:
+            r = roots[root]
+            for k in range(4):
+                s.slap(b + k, 0.42, r, 0.95)
+                s.slap(b + k + 0.5, 0.36, up(r), 0.8)
+            s.slap(b + 3.75, 0.2, up(r), 0.6)
+            for k in range(4):
+                s.hat(b + k + 0.5, 0.9, 0.11, 0.15)
+        for i in range(16):
+            s.shaker(b + i / 4, 0.55 if i % 4 == 2 else 0.3)
+        if full:
+            s.clap(b + 1, 1.0)
+            s.clap(b + 3, 1.0)
+            s.pad(b, 4, notes, 0.6, 2600, 0.15, 4)
+        if bar in (6, 22):
+            s.riser(b, 8, 0.9)
+        if bar in (7, 23):
+            for i in range(8):
+                s.snare(b + 2 + i / 4, 0.35 + i * 0.08, 200, 0.12)
+        if bar in (8, 24, 32):
+            s.crash(b)
+    for start in range(8, 40, 2):
+        if 20 <= start < 24 or start % 8 >= 6:
+            continue
+        for at, d, n in brass:
+            for det, pan in ((0, -0.2), (-1, 0.25)):
+                s.lead(start * 4 + at, d, up(n, det), 0.5, pan, 3600)
+    s.save(s.master({"guitar": 0.75, "bass": 0.95, "drums": 1.0, "snare": 0.75, "hats": 0.6, "pad": 0.42, "lead": 0.42}, {"guitar": 0.15, "snare": 0.22, "pad": 0.3, "lead": 0.32, "fx": 0.3}, 1.4, 0.35, echo={"lead": (0.75, 0.22, 2)}))
+
+
+def carta():
+    """Piano íntimo con cuerdas al fondo. Sol mayor, sin batería."""
+    s = Song("carta", 72, 26, 101)
+    chords = [("G", ["G3", "B3", "D4"], "G2"), ("D", ["F#3", "A3", "D4"], "F#2"), ("E", ["E3", "G3", "B3"], "E2"), ("C", ["E3", "G3", "C4"], "C2")]
+    melody = [(0, 2, "B4"), (2, 1, "D5"), (3, 1, "G5"), (4, 3, "F#5"), (7, 1, "D5"), (8, 2, "E5"), (10, 1, "D5"), (11, 1, "B4"), (12, 4, "G4")]
+    answer = [(0, 2, "D5"), (2, 1, "G5"), (3, 1, "A5"), (4, 3, "A5"), (7, 1, "F#5"), (8, 2, "G5"), (10, 1, "F#5"), (11, 1, "E5"), (12, 3, "E5"), (15, 1, "D5")]
+    for bar in range(26):
+        _, notes, low = chords[bar % 4]
+        b = bar * 4
+        grow = min(1, 0.45 + bar / 18) if bar < 22 else 0.55
+        pattern = [notes[0], notes[1], notes[2], notes[1], up(notes[0]), notes[2], notes[1], notes[2]]
+        s.piano(b, 3.8, low, 0.75 * grow, -0.25)
+        for i, n in enumerate(pattern):
+            s.piano(b + i / 2 + s.rng.uniform(0, 0.02), 0.9, n, (0.5 if i % 4 == 0 else 0.36) * (0.7 + 0.3 * grow), -0.15 + 0.05 * i)
+        if bar >= 8:
+            for n, pan in zip(notes, (-0.5, 0, 0.5)):
+                s.strings(b, 4, n, 0.34 * grow, pan, False)
+        if 12 <= bar < 24:
+            s.strings(b, 4, up(notes[2]), 0.3 * grow, 0.3, False)
+            s.bass(b, 3.9, low, 0.3, 160, 1.0, 1.0)
+    for start, tune in ((4, melody), (8, answer), (12, melody), (16, answer), (20, melody)):
+        for at, d, n in tune:
+            s.piano(start * 4 + at + s.rng.uniform(0, 0.03), d, n, 0.95, 0.15, 0.45)
+            if start in (12, 16):
+                s.piano(start * 4 + at + 0.02, d, up(n, -1), 0.4, 0.05)
+    s.save(s.master({"piano": 1.0, "strings": 0.5, "bass": 0.5}, {"piano": 0.4, "strings": 0.55}, 3.0))
+
+
+def mercado():
+    """Guitarras y palmas, alegre y de andar por casa. Re mayor."""
+    s = Song("mercado", 104, 36, 113)
+    chords = [("D2", ["D4", "F#4", "A4", "D5"]), ("B1", ["D4", "F#4", "B4", "D5"]), ("G1", ["D4", "G4", "B4", "D5"]), ("A1", ["C#4", "E4", "A4", "E5"])]
+    pick = [0, 2, 1, 3, 2, 1, 3, 2]
+    tune = [(0, "F#5"), (0.5, "A5"), (1.5, "F#5"), (2, "E5"), (3, "D5"), (4, "D5"), (4.5, "F#5"), (5.5, "E5"), (6, "D5"), (7, "B4"), (8, "B4"), (8.5, "D5"), (9.5, "G5"), (10, "F#5"), (11, "D5"), (12, "E5"), (13, "C#5"), (14, "E5"), (15, "A5")]
+    for bar in range(36):
+        low, notes = chords[bar % 4]
+        b = bar * 4
+        full = 8 <= bar < 20 or bar >= 24
+        for i in range(8):
+            s.guitar(b + i / 2, notes[pick[i]], 0.75, -0.45, 1.1, 0.45)
+        if bar >= 4:
+            for at, g in ((0, 0.6), (1.5, 0.45), (2.5, 0.5), (3.5, 0.35)):
+                for i, n in enumerate(notes):
+                    s.guitar(b + at + i * 0.015, n, g, 0.45, 0.6, 0.6)
+            s.slap(b, 1.2, low, 0.8)
+            s.slap(b + 1.5, 0.8, low, 0.6)
+            s.slap(b + 2.5, 1.2, up(low), 0.6)
+            s.snap(b + 1, 0.8)
+            s.snap(b + 3, 0.8)
+        if full:
+            s.kick(b, 0.9, 52, 130, 0.28)
+            s.kick(b + 1.5, 0.5, 52, 130, 0.24)
+            s.kick(b + 2, 0.8, 52, 130, 0.28)
+            s.clap(b + 1, 0.7)
+            s.clap(b + 3, 0.75)
+            for i in range(8):
+                s.shaker(b + i / 2, 0.8 if i % 2 else 0.5)
+        if bar in (7, 23):
+            for i in range(4):
+                s.clap(b + 2 + i / 2, 0.4 + i * 0.12)
+    for start in (8, 12, 16, 24, 28, 32):
+        for at, n in tune:
+            s.bell(start * 4 + at, n, 0.75, 0.15, 0.8)
+            s.guitar(start * 4 + at, n, 0.5, 0.1, 0.7, 0.9)
+    s.save(s.master({"guitar": 0.9, "bass": 0.8, "drums": 0.85, "snare": 0.8, "hats": 0.6, "keys": 0.6}, {"guitar": 0.14, "keys": 0.3, "snare": 0.22}, 1.1, 0.12))
+
+
+def cristal():
+    """Limpio y tecnológico, con mucho espacio. Mi bemol mayor."""
+    s = Song("cristal", 112, 36, 127)
+    chords = [("D#", ["D#4", "G4", "A#4", "D5"]), ("C", ["D#4", "G4", "C5", "D5"]), ("G#", ["D#4", "G#4", "C5", "G5"]), ("A#", ["D4", "F4", "A#4", "F5"])]
+    lows = {"D#": "D#2", "C": "C2", "G#": "G#1", "A#": "A#1"}
+    seq = [0, 2, 3, 1, 2, 0, 3, 2, 1, 3, 0, 2, 3, 1, 2, 3]
+    for bar in range(36):
+        root, notes = chords[(bar // 2) % 4]
+        b = bar * 4
+        full = 8 <= bar < 20 or bar >= 24
+        for i, k in enumerate(seq):
+            if (i * 7 + bar) % 5 == 0:
+                continue
+            s.keys(b + i / 4, 0.2, up(notes[k]), 0.5 if i % 4 == 0 else 0.34, 0.6 * np.sin(i * 1.3 + bar), 3.0, 0.8, 6.5)
+        if bar % 2 == 0:
+            s.pad(b, 8, notes, 0.85, 1900 if full else 1000, 0.7, 5)
+        if bar >= 4:
+            for at, d in ((0, 0.7), (0.75, 0.3), (1.5, 0.7), (2.5, 0.3), (3, 0.7)):
+                s.bass(b + at, d, lows[root], 0.85, 420, 1.3, 1.0)
+            s.snap(b + 1, 0.9, -0.1)
+            s.snap(b + 3, 0.9, 0.1)
+        if full:
+            s.kick(b, 0.95, 48, 150, 0.3)
+            s.kick(b + 1.5, 0.6, 48, 150, 0.26)
+            s.kick(b + 2.5, 0.8, 48, 150, 0.3)
+            for i in range(16):
+                s.hat(b + i / 4, 0.42 if i % 4 == 2 else 0.2, 0.025, 0.3 * (-1) ** i)
+            if bar % 2 == 1:
+                s.bell(b + 2, up(notes[3]), 0.7, 0.3, 2.0)
+                s.bell(b + 2.75, up(notes[2]), 0.5, -0.3, 2.0)
+        if bar in (7, 23):
+            s.riser(b, 4, 0.9)
+        if bar in (8, 24):
+            s.crash(b, 0.6)
+    s.save(s.master({"keys": 0.85, "pad": 0.5, "bass": 0.85, "drums": 0.9, "snare": 0.7, "hats": 0.5}, {"keys": 0.42, "pad": 0.35, "snare": 0.2, "fx": 0.3}, 2.0, 0.35, echo={"keys": (0.75, 0.32, 3)}))
+
+
+ALL = [medianoche, asfalto, horizonte, costa, pulso, domingo, cumbre, deriva, verbena, carta, mercado, cristal]
 
 if __name__ == "__main__":
     wanted = sys.argv[1:]

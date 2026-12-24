@@ -13,10 +13,11 @@ El producto es un flujo, no un catálogo de herramientas: **elegir vídeos → m
 
 Decisiones que tomé donde el encargo dejaba margen:
 
-- **La IA reconoce; las reglas eligen.** Un modelo local dice si hay coches, personas o animales y dónde están. Con eso se encuadra y se prioriza. Elegir tramos, cortar a ritmo y quitar pausas son mediciones y reglas, y la app lo dice.
-- **La web va por delante del iPhone.** Música, color, títulos, transiciones nuevas, velocidad y reconocimiento funcionan hoy en el motor web. En el motor Swift están pendientes, y la app nativa los muestra así.
+- **La IA reconoce; las reglas eligen.** Un modelo local dice si hay personas, animales, comida, vehículos u otros objetos y dónde están. Con eso se encuadra y se prioriza. Elegir tramos, cortar a ritmo y quitar pausas son mediciones y reglas, y la app lo dice.
+- **Sirve para todo tipo de contenido.** Hay diez estilos y veinte plantillas, y ninguno es el principal. Si el usuario no quiere elegir, la app propone un estilo por lo que hay en las tomas y dice en qué se ha basado.
+- **La web va por delante del iPhone.** Música, sonido, color, efectos, capas, títulos, transiciones nuevas, velocidad y reconocimiento funcionan hoy en el motor web. En el motor Swift están pendientes, y la app nativa los muestra así.
 - **Subtítulos automáticos y 4K** aparecen como pendientes y no se pueden activar.
-- **La música es propia.** `tools/compose_music.py` sintetiza las ocho pistas nota a nota, sin muestras de terceros.
+- **La música es propia.** `tools/compose_music.py` sintetiza las doce pistas nota a nota, sin muestras de terceros. Los efectos de sonido y los ambientes se generan en el propio dispositivo (`core/sfx.ts`), y las ilustraciones salen de `tools/render_art.py`.
 
 ## 2. Arquitectura técnica
 
@@ -48,14 +49,17 @@ con pruebas        engine.web.ts            engine.ts
 
 El motor sabe hacer cuatro cosas: `probe` (qué es este archivo), `analyze` (medir imagen y sonido, y reconocer sujetos), `readMusic` (duración y pulso de una canción) y `render` (exportar un montaje). No conoce estilos ni pantallas. `canCompose` y `canColor` dicen qué admite cada motor, y la interfaz solo ofrece eso.
 
-**Una sola descripción de la imagen.** `core/scene.ts` dice qué se ve en cada instante: plano, encuadre, mezcla, texto. La vista previa y la exportación dibujan esa misma escena con el mismo compositor (WebGL 2), así que lo que ves es lo que sale. El reloj de la vista previa es el del sonido: si el móvil se retrasa, salta fotogramas, no se desincroniza.
+**Una sola descripción de la imagen.** `core/scene.ts` dice qué se ve en cada instante: plano, encuadre, movimiento, transición, texto y capas. La vista previa y la exportación dibujan esa misma escena con el mismo compositor (WebGL 2), así que lo que ves es lo que sale. El reloj de la vista previa es el del sonido: si el móvil se retrasa, salta fotogramas, no se desincroniza.
 
 ### Cómo se decide un montaje
 
 1. **Comprobar**: el archivo existe y se puede leer.
-2. **Mirar y escuchar**: hasta 3 fotogramas por segundo, reducidos a 48 × 27. De cada uno salen luz, contraste, color, movimiento, temblor, nitidez y composición. Una vez por segundo, el modelo busca coches, personas y animales. Del sonido se mide el volumen, para encontrar pausas.
+2. **Mirar y escuchar**: hasta 3 fotogramas por segundo, reducidos a 48 × 27. De cada uno salen luz, contraste, color, movimiento, temblor, nitidez y composición. Una vez por segundo, el modelo busca personas, animales, comida, vehículos y objetos. Del sonido se mide el volumen, para encontrar pausas.
 3. **Elegir**: cada estilo define duración de plano, ritmo y qué valora más, y el usuario puede cambiarlo todo. Se puntúan ventanas, se descartan las que cruzan un corte y se penalizan las que repiten composición.
-4. **Montar**: se ordenan, se llevan los cortes al golpe o al compás de la música y se encuadra al sujeto principal, siempre el mismo dentro de cada plano.
+4. **Dar estructura** (`core/story.ts`): apertura, desarrollo, momento fuerte y cierre. El momento fuerte cae donde rompe la música; ahí van los planos con más acción, y más cortos. Entre dos planos seguidos se busca cambiar de toma y de escala. Cada clip guarda su papel y sus motivos, y la app los enseña.
+5. **Montar**: se llevan los cortes al golpe o al compás de la música y se encuadra al sujeto principal, siempre el mismo dentro de cada plano.
+6. **Vestir**: transiciones según el momento, igualado de luz y tono entre tomas (`core/match.ts`), y barridos, subidas y golpes colocados sobre los cortes (`core/soundscape.ts`).
+7. **Aprender** (`core/taste.ts`): al exportar se compara lo propuesto con lo que quedó. Lo que se conserva suma y lo que se borra resta, con un tope pequeño. Se puede ver, apagar y borrar en Ajustes.
 
 Con las mismas medidas y la misma semilla sale siempre el mismo montaje, así que se puede probar sin vídeo. «Otra versión» solo cambia la semilla.
 
@@ -98,9 +102,9 @@ src/
 modules/
   autocut-engine/ Motor de iOS en Swift
 tests/            Pruebas de reglas y flujos
-public/           Música, modelo de reconocimiento e iconos
+public/           Música, ilustraciones, modelo de reconocimiento e iconos
 scripts/          Versión web instalable y versión de archivos sueltos
-tools/            Generador de la música
+tools/            Generadores de la música y de las ilustraciones
 .github/          Publicación automática en GitHub Pages
 ```
 
@@ -114,19 +118,21 @@ Un archivo terminado en `.web.ts` sustituye al del mismo nombre en el navegador.
 | --- | --- | --- |
 | **1. Hecha** | Unir, recortar, ordenar, elegir tramos, evitar cortes, fundidos, exportar a 720p y 1080p | Edición y reglas |
 | **2. Hecha en la web** | Música y cortes a ritmo, pausas, color y LUT, títulos, transiciones, velocidad, encuadre, reconocimiento de sujetos | Edición, reglas e IA local |
-| **2b. Siguiente** | Compilar el motor Swift, probarlo en un iPhone y corregir lo que aparezca | Validación |
-| **3** | Llevar la fase 2 al motor Swift (AVVideoComposition, Core Image, Vision) y 4K | Edición |
-| **4** | Subtítulos con reconocimiento de voz local | IA local |
-| **5** | Entender qué pasa en la escena, no solo qué aparece | IA local |
+| **3. Hecha en la web** | Estructura del montaje, motivos y aprendizaje, efectos, partículas, marcos, capas, diseño de sonido, ambientes, cambios de velocidad, igualado de tomas y un solo color | Edición y reglas |
+| **3b. Siguiente** | Compilar el motor Swift, probarlo en un iPhone y corregir lo que aparezca | Validación |
+| **4** | Llevar las fases 2 y 3 al motor Swift (AVVideoComposition, Core Image, Vision) y 4K | Edición |
+| **5** | Subtítulos con reconocimiento de voz local | IA local |
+| **6** | Entender qué pasa en la escena, no solo qué aparece. Si necesita la nube: opcional, apagado y con permiso | IA |
 
-La 2b va antes que la 3: todo lo demás se apoya en ese motor.
+La 3b va antes que la 4: todo lo demás se apoya en ese motor.
 
 ## Estado de verificación
 
 | Parte | Comprobado | Sin comprobar |
 | --- | --- | --- |
-| Reglas y flujos | 61 pruebas, tipos y lint | |
+| Reglas y flujos | 88 pruebas, tipos y lint | |
+| Efectos, transiciones, letras y colores | Dibujados uno a uno con el compositor real y revisados. Coste por fotograma medido sin tarjeta gráfica | Rendimiento y batería en un móvil real |
 | Versión web | Recorridos completos en Chromium para Linux a 320 y 390 px, 720p y 1080p, con vídeos sintéticos y fotos reales animadas. Sincronía medida. Sin WebGL y sin decodificador de audio | Safari y iPhone reales, Chrome y Edge en Windows, vídeos reales, archivos largos |
-| Música | Pulso, volumen, equilibrio de frecuencias y bucle, medidos | Escucharla |
+| Música y efectos de sonido | Pulso, volumen, equilibrio de frecuencias, bucles y colocación, medidos | Escucharlos |
 | App de iOS | El paquete JavaScript y el proyecto nativo se generan | Abrirla en un iPhone o en Expo Go |
 | Motor Swift | Sintaxis, y tipos contra declaraciones escritas a mano | **Compilación con el SDK de Apple y ejecución** |

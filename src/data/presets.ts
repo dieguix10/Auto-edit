@@ -34,8 +34,9 @@ export const usePresets = create<State>((set, get) => {
       set({ presets: saved.map((p) => ({ ...p, settings: upgradeSettings(p.settings) })) });
     },
     save: (name, settings) => {
-      // La música y la LUT importadas son archivos de ese proyecto: no viajan con el estilo.
-      const own = { ...settings, title: null, music: settings.music?.ref ? null : settings.music, color: { ...settings.color, lut: null }, seed: 0 };
+      // La música, la LUT y las imágenes importadas son archivos de ese proyecto: no viajan con el estilo.
+      // Del título se conserva la letra, no el texto.
+      const own = { ...settings, title: settings.title && { ...settings.title, text: '' }, overlays: settings.overlays.filter((o) => !o.ref), autoStyle: false, music: settings.music?.ref ? null : settings.music, color: { ...settings.color, lut: null }, seed: 0 };
       commit([{ id: createId('s'), name, settings: own }, ...get().presets]);
     },
     remove: (id) => commit(get().presets.filter((p) => p.id !== id)),

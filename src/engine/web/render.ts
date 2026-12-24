@@ -11,6 +11,7 @@ import {
 } from 'mediabunny';
 import { registerAacEncoder } from '@mediabunny/aac-encoder';
 
+import { hasEffects } from '@/core/effects';
 import { sceneAt, type Shot } from '@/core/scene';
 import { clipOffsets } from '@/core/timeline';
 import { registerBlob } from '@/data/blobRegistry';
@@ -78,7 +79,7 @@ class ShotReader {
 
 export async function render(job: RenderJob, options: TaskOptions): Promise<RenderOutput> {
   const { width, height, fps, montage } = job;
-  const { shots, transition, title } = montage;
+  const { shots } = montage;
   const codec = await getFirstEncodableVideoCodec(['avc', 'hevc', 'vp9', 'av1'], { width, height, bitrate: job.bitrate });
   if (!codec) throw new EngineError('no-encoder', 'Este navegador no puede codificar vídeo a esta resolución. Prueba con 720p.');
   const withSound = await ensureAac().catch(() => false);
@@ -87,22 +88,23 @@ export async function render(job: RenderJob, options: TaskOptions): Promise<Rend
   const offsets = clipOffsets(shots);
   const total = offsets[offsets.length - 1] + shots[shots.length - 1].duration;
   const totalFrames = Math.max(1, Math.round(total * fps));
-  const scenes = (i: number) => sceneAt(shots, offsets, (i + 0.5) / fps, montage.aspect, transition, title)!;
+  const scenes = (i: number) => sceneAt(montage, offsets, (i + 0.5) / fps)!;
 
   // Primero se recorre el montaje sin dibujar, para saber qué fotogramas hacen falta de cada archivo.
   const times: number[][] = shots.map(() => []);
   const closest = shots.map(() => 1);
   for (let i = 0; i < totalFrames; i++) {
-    const { layer, under } = scenes(i);
+    const { layer, under, warp } = scenes(i);
     for (const l of under ? [layer, under] : [layer]) {
       times[l.index].push(l.source);
-      closest[l.index] = Math.min(closest[l.index], Math.max(l.rect.w, l.rect.h));
+      closest[l.index] = Math.min(closest[l.index], Math.max(l.rect.w / (l.inset?.w ?? 1), l.rect.h / (l.inset?.h ?? 1)) / Math.min(1.3, warp.zoom));
     }
   }
 
   const painter = createPainter(width, height);
-  painter.setLook(montage.grade, montage.lut);
+  painter.setLook(montage);
   const overlay = new Overlay(width, height);
+  await overlay.load(montage.images).catch(() => {});
   const mixer = new Mixer(montage);
   const target = new BufferTarget();
   const output = new Output({ format: new Mp4OutputFormat({ fastStart: 'in-memory' }), target });
@@ -138,15 +140,8 @@ export async function render(job: RenderJob, options: TaskOptions): Promise<Rend
       const scene = scenes(i);
       const main = await reader(scene.layer.index).next();
       const under = scene.under ? await reader(scene.under.index).next() : null;
-      painter.draw({
-        main,
-        rect: scene.layer.rect,
-        under: scene.under && under ? { picture: under, rect: scene.under.rect, mix: scene.under.mix } : null,
-        black: scene.black,
-        white: scene.white,
-        overlay: overlay.draw(scene, title),
-        time: i / fps,
-      });
+      const time = (i + 0.5) / fps;
+      painter.draw({ scene, main, under, overlay: overlay.draw(scene, montage, time), time });
       if (painter.lost) throw new EngineError('failed', 'El sistema ha cortado el acceso a la tarjeta gráfica. Vuelve a intentarlo sin cambiar de app.');
       await video.add(i / fps, 1 / fps);
       for (const [index, r] of readers) {
@@ -165,15 +160,16 @@ export async function render(job: RenderJob, options: TaskOptions): Promise<Rend
   } finally {
     mixer.dispose();
     painter.dispose();
+    overlay.dispose();
     for (const r of readers.values()) await r.close().catch(() => {});
   }
 
   if (!target.buffer) throw new EngineError('failed', 'La exportación no ha producido ningún archivo.');
   const blob = new Blob([target.buffer], { type: 'video/mp4' });
-  if (montageHasColor(job) && !painter.hasColor) mixer.warnings.add('Este navegador no da acceso a la tarjeta gráfica: el vídeo se ha exportado sin el color.');
+  if (needsGraphics(job) && !painter.hasColor) mixer.warnings.add('Este navegador no da acceso a la tarjeta gráfica: el vídeo se ha exportado sin color ni efectos.');
   return { uri: registerBlob(blob), mimeType: 'video/mp4', duration: totalFrames / fps, warnings: [...mixer.warnings] };
 }
 
-function montageHasColor({ montage: { grade, lut } }: RenderJob): boolean {
-  return lut != null || Object.values(grade).flat().some((v) => v !== 0);
+function needsGraphics({ montage: { grade, lut, effects, shots } }: RenderJob): boolean {
+  return lut != null || Object.values(grade).flat().some((v) => v != null && v !== 0) || hasEffects({ ...effects, frame: null }) || shots.some((s) => s.effect);
 }

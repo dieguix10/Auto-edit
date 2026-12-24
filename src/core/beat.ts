@@ -169,3 +169,31 @@ export function detectBeat(mono: Float32Array, rate: number): BeatResult | null 
   const offset = (((fine.phase + downbeat * step) / fps + latency) % bar + bar) % bar;
   return { bpm, offset: Math.round(offset * 1000) / 1000, confidence: Math.round(confidence * 100) / 100 };
 }
+
+/**
+ * Busca el compás en el que la canción sube de golpe y se mantiene arriba: el estribillo, el arranque.
+ * Compara cuatro compases con los cuatro anteriores. null si la canción suena siempre parecida.
+ */
+export function findDrop(mono: Float32Array, rate: number, bpm: number, offset: number): number | null {
+  const bar = 240 / bpm;
+  const count = Math.floor((mono.length / rate - offset) / bar);
+  if (count < 10) return null;
+  const level: number[] = [];
+  for (let b = 0; b < count; b++) {
+    const from = Math.floor((offset + b * bar) * rate);
+    const to = Math.floor((offset + (b + 1) * bar) * rate);
+    let sum = 0;
+    for (let i = from; i < to; i++) sum += mono[i] * mono[i];
+    level.push(10 * Math.log10(sum / (to - from) + 1e-9));
+  }
+  const mean = (from: number) => level.slice(from, from + 4).reduce((a, b) => a + b, 0) / 4;
+  const loudest = Math.max(...level);
+  let best = -1;
+  let top = 2.2;
+  for (let b = 4; b + 4 <= count; b++) {
+    const rise = mean(b) - mean(b - 4);
+    // Subir desde el silencio inicial no es un estribillo si luego sigue subiendo.
+    if (rise > top && mean(b) > loudest - 5) [best, top] = [b, rise];
+  }
+  return best < 0 ? null : Math.round((offset + best * bar) * 1000) / 1000;
+}

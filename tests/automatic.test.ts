@@ -6,9 +6,11 @@ import { DEFAULT_COLOR, parseCube, resolveGrade } from '../src/core/color';
 import { frameRect, smartFraming } from '../src/core/framing';
 import { beatTimes, chooseTrack, trackDuration, TRACKS } from '../src/core/music';
 import { alternateWindow, planMontage } from '../src/core/planner';
-import { sceneAt, type Shot } from '../src/core/scene';
+import { NO_EFFECTS } from '../src/core/effects';
+import { sceneAt, type Shot, type Stage } from '../src/core/scene';
 import { duckCurve, SoundMeter, spansWithoutSilence, speechMask } from '../src/core/sound';
-import { changeDuration, changeStyle, makeSettings, TEMPLATES, upgradeSettings } from '../src/core/styles';
+import { changeDuration, changeStyle, makeSettings, upgradeSettings } from '../src/core/styles';
+import { TEMPLATES } from '../src/core/templates';
 import * as tl from '../src/core/timeline';
 import type { Clip, EditSettings, FrameSample, MediaItem, Sighting, SoundProfile } from '../src/core/types';
 
@@ -192,7 +194,7 @@ describe('encuadre', () => {
     expect([0.33, 0.745].some((x) => Math.abs(x - f.x) < 0.02)).toBe(true);
   });
 
-  it('sigue al coche y no inventa si no lo ve', () => {
+  it('sigue al protagonista y no inventa si no lo ve', () => {
     const m = video('a', 10, { sightings: [1, 2].map((t) => ({ t, kind: 'vehicle' as const, score: 0.9, box: [0.7, 0.4, 0.2, 0.3] as [number, number, number, number] })) });
     expect(smartFraming(m, 0, 3, 9 / 16, 'any')!.x).toBeCloseTo(0.8, 1);
     expect(smartFraming(m, 6, 3, 9 / 16, 'any')).toBeUndefined();
@@ -201,25 +203,47 @@ describe('encuadre', () => {
 });
 
 describe('escena', () => {
-  const shot = (over: Partial<Shot> = {}): Shot => ({ kind: 'video', uri: 'a', start: 2, duration: 4, speed: 1, volume: 1, aspect: 16 / 9, framing: null, text: null, in: 0, out: 0, ...over });
-  const shots = [shot(), shot({ start: 10, speed: 2, in: 0.5 })];
+  const shot = (over: Partial<Shot> = {}): Shot => ({
+    kind: 'video', uri: 'a', start: 2, duration: 4, speed: 1, ramp: null, volume: 1, aspect: 16 / 9, framing: null, text: null, effect: null, gain: null,
+    enter: 'black', in: 0, leave: 'black', out: 0, date: null, ...over,
+  });
+  const stage = (kind: Shot['enter'] = 'black', over: Partial<Stage> = {}): Stage => ({
+    aspect: 16 / 9, shots: [shot({ leave: kind }), shot({ start: 10, speed: 2, enter: kind, in: 0.5 })], fit: 'fill', effects: NO_EFFECTS, beat: null, title: null, overlays: [], ...over,
+  });
   const offsets = [0, 4];
   it('encuentra el fotograma que toca, también acelerado', () => {
-    expect(sceneAt(shots, offsets, 1, 16 / 9, 'black', null)!.layer).toMatchObject({ index: 0, source: 3 });
-    expect(sceneAt(shots, offsets, 5, 16 / 9, 'black', null)!.layer).toMatchObject({ index: 1, source: 12 });
+    expect(sceneAt(stage(), offsets, 1)!.layer).toMatchObject({ index: 0, source: 3 });
+    expect(sceneAt(stage(), offsets, 5)!.layer).toMatchObject({ index: 1, source: 12 });
   });
   it('el encadenado sigue con el plano anterior y termina', () => {
-    const early = sceneAt(shots, offsets, 4.1, 16 / 9, 'dissolve', null)!;
+    const early = sceneAt(stage('dissolve'), offsets, 4.1)!;
     expect(early.under!.index).toBe(0);
     expect(early.under!.source).toBeCloseTo(6.1);
     expect(early.under!.mix).toBeGreaterThan(0.8);
-    expect(sceneAt(shots, offsets, 4.6, 16 / 9, 'dissolve', null)!.under).toBeNull();
+    expect(sceneAt(stage('dissolve'), offsets, 4.6)!.under).toBeNull();
   });
   it('cada transición usa lo suyo', () => {
-    expect(sceneAt(shots, offsets, 4, 16 / 9, 'black', null)!.black).toBe(1);
-    expect(sceneAt(shots, offsets, 4, 16 / 9, 'flash', null)!).toMatchObject({ black: 0 });
-    expect(sceneAt(shots, offsets, 4, 16 / 9, 'flash', null)!.white).toBeGreaterThan(0.8);
-    expect(sceneAt(shots, offsets, 4, 16 / 9, 'zoom', null)!.layer.rect.w).toBeLessThan(0.8);
+    expect(sceneAt(stage('black'), offsets, 4)!.black).toBe(1);
+    expect(sceneAt(stage('flash'), offsets, 4)!).toMatchObject({ black: 0 });
+    expect(sceneAt(stage('flash'), offsets, 4)!.white).toBeGreaterThan(0.8);
+    expect(sceneAt(stage('zoom'), offsets, 4)!.warp.zoom).toBeGreaterThan(1.3);
+    expect(sceneAt(stage('slide'), offsets, 4.1)!).toMatchObject({ slide: expect.any(Number), under: { index: 0 } });
+    // En pausa se ve el fotograma limpio.
+    expect(sceneAt(stage('spin'), offsets, 4, true)!.warp).toMatchObject({ turn: 0, zoom: 1, smearX: 0 });
+  });
+  it('sin recortar, la imagen entera va dentro y el fondo la tapa', () => {
+    const { layer } = sceneAt(stage('black', { aspect: 9 / 16, fit: 'blur' }), offsets, 1)!;
+    expect(layer.rect).toMatchObject({ w: 1, h: 1 });
+    expect(layer.inset!.w).toBe(1);
+    expect(layer.inset!.h).toBeCloseTo(9 / 16 / (16 / 9), 2);
+    expect(sceneAt(stage('black', { fit: 'blur' }), offsets, 1)!.layer.inset).toBeNull();
+  });
+  it('las capas entran y salen cuando toca', () => {
+    const item = { id: 'o', kind: 'text' as const, text: 'Hola', style: 'clean' as const, color: '#FFFFFF', x: 0.5, y: 0.5, size: 1, turn: 0, opacity: 1, start: -2, seconds: null, anim: 'fade' as const };
+    const s = stage('black', { overlays: [item, { ...item, start: 1, seconds: 2 }] });
+    expect(sceneAt(s, offsets, 2)!.items.map((i) => i.index)).toEqual([1]);
+    expect(sceneAt(s, offsets, 7)!.items.map((i) => i.index)).toEqual([0]);
+    expect(sceneAt(s, offsets, 3.5)!.items).toEqual([]);
   });
 });
 
@@ -280,7 +304,9 @@ describe('medidas nuevas', () => {
 describe('ajustes', () => {
   it('un proyecto antiguo se ve y se oye como antes', () => {
     const s = upgradeSettings({ style: 'cinematic', format: '16:9', targetDuration: 30, transitions: 'soft' } as never);
-    expect(s).toMatchObject({ music: null, sourceVolume: 1, transition: 'black', silences: false });
+    expect(s).toMatchObject({ music: null, sourceVolume: 1, transition: 'black', silences: false, order: 'date', arc: false, overlays: [], effects: NO_EFFECTS });
+    expect(s.design).toMatchObject({ moves: false, hits: false, rise: false, ambience: null });
+    expect(s.color.match).toBe(0);
     expect(upgradeSettings(s)).toEqual(s);
   });
   it('cambiar de estilo respeta lo elegido por el usuario', () => {

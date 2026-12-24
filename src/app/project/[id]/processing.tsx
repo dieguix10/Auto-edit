@@ -11,9 +11,11 @@ import { sourceSpan, totalDuration } from '@/core/timeline';
 import type { MediaItem, Project } from '@/core/types';
 import { resolveUri } from '@/data/mediaStore';
 import { useProject, useProjects } from '@/data/projects';
+import { currentTaste } from '@/data/taste';
 import { engine } from '@/engine/engine';
 import { EngineError, errorMessage } from '@/engine/types';
 import { MontagePlayer, type PlayerHandle } from '@/features/player/MontagePlayer';
+import { StoryStrip } from '@/features/studio/StoryStrip';
 import { initialStages, runAutoEdit, type Stage } from '@/pipeline/autoEdit';
 import { Button, IconButton } from '@/ui/Button';
 import { success } from '@/ui/haptics';
@@ -54,15 +56,16 @@ function Run({ project }: { project: Project }) {
     runAutoEdit({
       media: input.current.media,
       settings: input.current.settings,
+      taste: currentTaste(),
       engine,
       resolveUri,
       signal: controller.signal,
       onStages: setStages,
       onCurrent: setCurrent,
     })
-      .then(({ media, timeline }) => {
+      .then(({ media, timeline, settings }) => {
         if (controller.signal.aborted) return;
-        update(input.current.id, { media, timeline });
+        update(input.current.id, { media, timeline, settings, proposal: timeline });
         setDone(true);
         success();
       })
@@ -82,8 +85,8 @@ function Run({ project }: { project: Project }) {
   /** Mismos ajustes y mismas medidas, otra combinación de tramos. No hace falta volver a analizar. */
   const another = () => {
     const settings = { ...project.settings, seed: project.settings.seed + 1 };
-    const timeline = planMontage(project.media, settings);
-    if (timeline.length > 0) update(project.id, { settings, timeline });
+    const timeline = planMontage(project.media, settings, currentTaste());
+    if (timeline.length > 0) update(project.id, { settings, timeline, proposal: timeline });
   };
 
   const leave = () => (router.canGoBack() ? router.back() : router.replace(`/project/${project.id}/auto`));
@@ -110,7 +113,12 @@ function Run({ project }: { project: Project }) {
             ))}
           </View>
         </Section>
-        {done ? <Selection project={project} width={width} /> : null}
+        {done ? (
+          <>
+            <StoryStrip project={project} />
+            <Selection project={project} width={width} />
+          </>
+        ) : null}
       </ScrollView>
       <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, space.l) }]}>
         {done ? (
@@ -151,7 +159,7 @@ function StageRow({ stage }: { stage: Stage }) {
           {stage.title}
         </Text>
         {stage.detail ? (
-          <Text variant="small" tone="dim" numberOfLines={2}>
+          <Text variant="small" tone="dim" numberOfLines={3}>
             {stage.detail}
           </Text>
         ) : null}

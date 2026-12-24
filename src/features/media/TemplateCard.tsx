@@ -1,31 +1,29 @@
-import { StyleSheet, View, type DimensionValue } from 'react-native';
+import { Image } from 'expo-image';
+import { StyleSheet, View } from 'react-native';
 
-import { LOOKS } from '@/core/color';
 import { clock } from '@/core/format';
-import type { Template } from '@/core/styles';
-import { engine } from '@/engine/engine';
-import { RhythmStrip } from '@/ui/RhythmStrip';
 import { Tap } from '@/ui/Tap';
 import { Text } from '@/ui/Text';
 import { color, radius, space } from '@/ui/theme';
 
-export function TemplateCard({ template, width, onPress }: { template: Omit<Template, 'summary'> & { summary?: string }; width: DimensionValue; onPress: () => void }) {
-  const { style, transitions, targetDuration, format, pace, music, color: look } = template.settings;
-  const extras = engine.canCompose ? [music?.name, look.look === 'natural' ? null : LOOKS[look.look].name] : [];
+import { useCover, type Coverable } from './useCover';
+
+export function TemplateCard({ template, width, onPress }: { template: Coverable & { summary?: string }; width: number; onPress: () => void }) {
+  const cover = useCover(template);
+  const { targetDuration, format, music } = template.settings;
+  const facts = [targetDuration == null ? 'Todo' : clock(targetDuration), format].join(' · ');
   return (
-    <Tap onPress={onPress} style={[styles.card, { width }]}>
-      <RhythmStrip style={style} transitions={transitions} pace={pace} height={36} />
-      <View style={{ gap: 2 }}>
+    <Tap onPress={onPress} accessibilityLabel={`${template.name}. ${template.summary ?? ''} ${facts}`} style={{ width, gap: space.s }}>
+      <Image source={cover} style={[styles.cover, { width, height: width * 1.25 }]} contentFit="cover" transition={160} />
+      <View>
         <Text variant="label" numberOfLines={1}>
           {template.name}
         </Text>
-        {template.summary ? (
-          <Text variant="small" tone="dim" numberOfLines={2}>
-            {template.summary}
-          </Text>
-        ) : null}
-        <Text variant="small" tone="faint" numberOfLines={1} style={{ marginTop: 4 }}>
-          {[targetDuration == null ? 'Todo' : clock(targetDuration), format, ...extras].filter(Boolean).join(' · ')}
+        <Text variant="small" tone="dim" numberOfLines={1}>
+          {template.summary ?? music?.name ?? 'Sin música'}
+        </Text>
+        <Text variant="small" tone="faint" numberOfLines={1}>
+          {facts}
         </Text>
       </View>
     </Tap>
@@ -33,5 +31,6 @@ export function TemplateCard({ template, width, onPress }: { template: Omit<Temp
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: color.surface, borderRadius: radius.l, padding: space.l, gap: space.l },
+  // Con barras de cine la portada es negra por arriba y por abajo: el filo la separa del fondo.
+  cover: { borderRadius: radius.m, backgroundColor: color.raised, borderWidth: 1, borderColor: color.line },
 });

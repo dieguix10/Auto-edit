@@ -1,7 +1,9 @@
 import { ANALYSIS_VERSION } from '@/core/analysis';
 import { clock, plural } from '@/core/format';
 import { planMontage } from '@/core/planner';
-import { STYLES } from '@/core/styles';
+import { suggestStyle } from '@/core/story';
+import { changeStyle, STYLES } from '@/core/styles';
+import type { Taste } from '@/core/taste';
 import { totalDuration } from '@/core/timeline';
 import type { Clip, EditSettings, MediaItem, SubjectKind } from '@/core/types';
 import { EngineError, throwIfCancelled, type VideoEngine } from '@/engine/types';
@@ -21,11 +23,15 @@ export interface Stage {
 export interface AutoEditResult {
   media: MediaItem[];
   timeline: Clip[];
+  /** Los mismos que entraron, salvo que el estilo lo haya elegido AutoCut. */
+  settings: EditSettings;
 }
 
 interface Input {
   media: MediaItem[];
   settings: EditSettings;
+  /** Lo aprendido de montajes anteriores. */
+  taste?: Taste | null;
   engine: Pick<VideoEngine, 'analyze' | 'canAnalyze'>;
   resolveUri: (ref: string) => Promise<string | null>;
   onStages: (stages: Stage[]) => void;
@@ -48,7 +54,8 @@ export const initialStages = (): Stage[] => [
  * Las etapas reflejan trabajo real: las que son instantáneas pasan al instante.
  */
 export async function runAutoEdit(input: Input): Promise<AutoEditResult> {
-  const { settings, engine, resolveUri, signal } = input;
+  const { engine, resolveUri, signal } = input;
+  let { settings } = input;
   let stages = initialStages();
   const set = (id: StageId, patch: Partial<Stage>) => {
     stages = stages.map((s) => (s.id === id ? { ...s, ...patch } : s));
@@ -130,7 +137,13 @@ export async function runAutoEdit(input: Input): Promise<AutoEditResult> {
   throwIfCancelled(signal);
   set('select', { status: 'running' });
   const media = input.media.map((m) => measured.get(m.id) ?? m);
-  const timeline = planMontage(media.filter((m) => uris.has(m.id)), settings);
+  let chosen: string | null = null;
+  if (settings.autoStyle) {
+    const { style, reason } = suggestStyle(media.filter((m) => uris.has(m.id)));
+    settings = { ...changeStyle(settings, style), autoStyle: false };
+    chosen = `Estilo ${STYLES[style].name}: ${reason}`;
+  }
+  const timeline = planMontage(media.filter((m) => uris.has(m.id)), settings, input.taste);
   if (timeline.length === 0) {
     throw new EngineError('unreadable', 'Los clips son demasiado cortos para montar algo con ellos.');
   }
@@ -140,6 +153,7 @@ export async function runAutoEdit(input: Input): Promise<AutoEditResult> {
     status: 'done',
     progress: 1,
     detail: [
+      chosen,
       `${plural(timeline.length, 'plano', 'planos')} de ${plural(sources, 'archivo', 'archivos')}`,
       framed ? `${framed} ${framed === 1 ? 'encuadrado' : 'encuadrados'} hacia el sujeto` : null,
     ]
@@ -156,10 +170,10 @@ export async function runAutoEdit(input: Input): Promise<AutoEditResult> {
       ? `${clock(length)}: no hay material para llegar a ${clock(settings.targetDuration as number)}`
       : `${clock(length)} de duración${settings.music?.bpm && settings.beat !== 'off' && STYLES[settings.style].shotLength != null && settings.targetDuration != null ? `, con los cortes a ${Math.round(settings.music.bpm)} pulsos por minuto` : ''}`,
   });
-  return { media, timeline };
+  return { media, timeline, settings };
 }
 
-const SUBJECTS: Record<SubjectKind, string> = { vehicle: 'vehículos', person: 'personas', animal: 'animales' };
+const SUBJECTS: Record<SubjectKind, string> = { person: 'personas', animal: 'animales', food: 'comida o bebida', vehicle: 'vehículos', object: 'objetos' };
 
 /** Qué ha reconocido el modelo y en cuántos archivos. */
 export function describeSubjects(media: MediaItem[]): string | null {
@@ -167,5 +181,5 @@ export function describeSubjects(media: MediaItem[]): string | null {
   const found = (Object.keys(SUBJECTS) as SubjectKind[])
     .map((kind) => ({ kind, count: media.filter((m) => m.sightings?.some((s) => s.kind === kind)).length }))
     .filter((f) => f.count > 0);
-  return found.length ? found.map((f) => `${SUBJECTS[f.kind]} en ${f.count}`).join(', ') : 'sin vehículos, personas ni animales reconocidos';
+  return found.length ? found.map((f) => `${SUBJECTS[f.kind]} en ${f.count}`).join(', ') : 'no se ha reconocido nada concreto';
 }

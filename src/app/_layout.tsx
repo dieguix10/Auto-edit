@@ -13,6 +13,7 @@ import { usePreferences } from '@/data/preferences';
 import { usePresets } from '@/data/presets';
 import { useProjects } from '@/data/projects';
 import { flushWrites } from '@/data/storage';
+import { useTaste } from '@/data/taste';
 import { color, font } from '@/ui/theme';
 
 void SplashScreen.preventAutoHideAsync();
@@ -31,6 +32,7 @@ export default function RootLayout() {
   useEffect(() => {
     void usePreferences.getState().load();
     void usePresets.getState().load();
+    void useTaste.getState().load();
     void useProjects.getState().load();
     const subscription = AppState.addEventListener('change', (state) => {
       if (state !== 'active') flushWrites();

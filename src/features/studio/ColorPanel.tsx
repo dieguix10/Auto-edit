@@ -1,27 +1,31 @@
-import { Image } from 'expo-image';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
-import { DEFAULT_COLOR, isColorChanged, LOOK_ORDER, LOOKS, parseCube } from '@/core/color';
+import { DEFAULT_COLOR, isColorChanged, KEEP_HUES, LOOK_ORDER, LOOKS, parseCube } from '@/core/color';
 import type { ColorSettings, MediaItem } from '@/core/types';
 import { importFile } from '@/data/mediaStore';
 import { openFile } from '@/data/openFile';
 import { engine } from '@/engine/engine';
 import { errorMessage } from '@/engine/types';
 import { Button, IconButton } from '@/ui/Button';
-import { tick } from '@/ui/haptics';
+import { Field } from '@/ui/Field';
 import { Notice } from '@/ui/Notice';
 import { signed, Slider } from '@/ui/Slider';
-import { Tap } from '@/ui/Tap';
+import { Swatches } from '@/ui/Swatches';
 import { Text } from '@/ui/Text';
 import { color as palette, radius, space } from '@/ui/theme';
 
+import { SampleStrip } from './SampleStrip';
 import type { PanelProps } from './types';
-import { useLookSamples } from './useLookSamples';
+import { useSamples, type Variants } from './useSamples';
 
-const FINE: { key: 'exposure' | 'contrast' | 'saturation' | 'warmth'; label: string }[] = [
+const VARIANTS: Variants = LOOK_ORDER.map((look) => [look, { color: { look } }]);
+
+const FINE: { key: 'exposure' | 'contrast' | 'shadows' | 'highlights' | 'saturation' | 'warmth'; label: string }[] = [
   { key: 'exposure', label: 'Exposición' },
   { key: 'contrast', label: 'Contraste' },
+  { key: 'shadows', label: 'Sombras' },
+  { key: 'highlights', label: 'Luces' },
   { key: 'saturation', label: 'Saturación' },
   { key: 'warmth', label: 'Temperatura' },
 ];
@@ -29,7 +33,7 @@ const FINE: { key: 'exposure' | 'contrast' | 'saturation' | 'warmth'; label: str
 export function ColorPanel({ settings, set, drag, begin, sample }: PanelProps & { sample: { media: MediaItem | undefined; time: number } }) {
   const { color } = settings;
   const [error, setError] = useState<string | null>(null);
-  const samples = useLookSamples(sample.media, sample.time);
+  const samples = useSamples(sample.media, sample.time, VARIANTS);
   const patch = (p: Partial<ColorSettings>) => ({ color: { ...color, ...p } });
 
   const importLut = async () => {
@@ -48,37 +52,24 @@ export function ColorPanel({ settings, set, drag, begin, sample }: PanelProps & 
   if (!engine.canColor) return <Notice>Este navegador no da acceso a la tarjeta gráfica, y el color la necesita. El resto de la app funciona igual.</Notice>;
   return (
     <View style={{ gap: space.l }}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.s }} accessibilityRole="radiogroup" accessibilityLabel="Aspecto">
-        {LOOK_ORDER.map((id) => {
-          const active = color.look === id;
-          return (
-            <Tap
-              key={id}
-              accessibilityRole="radio"
-              accessibilityState={{ checked: active }}
-              accessibilityLabel={LOOKS[id].name}
-              onPress={() => {
-                tick();
-                set(patch({ look: id, ...(color.look === 'natural' && !color.lut ? { amount: 1 } : null) }));
-              }}
-              style={{ gap: 6, alignItems: 'center' }}
-            >
-              <View style={[styles.look, active && { borderColor: palette.beam }]}>
-                {samples ? <Image source={{ uri: samples[id] }} style={styles.sample} contentFit="cover" /> : null}
-              </View>
-              <Text variant="small" tone={active ? 'text' : 'faint'}>
-                {LOOKS[id].name}
-              </Text>
-            </Tap>
-          );
-        })}
-      </ScrollView>
+      <SampleStrip
+        label="Aspecto"
+        value={color.look}
+        samples={samples}
+        onChange={(look) => set(patch({ look, ...(color.look === 'natural' && !color.lut ? { amount: 1 } : null) }))}
+        options={LOOK_ORDER.map((value) => ({ value, name: LOOKS[value].name }))}
+      />
       {color.look !== 'natural' || color.lut ? (
         <Slider label="Intensidad" value={color.amount} min={0} max={1} origin={1} onBegin={begin} onChange={(amount) => drag(patch({ amount }))} />
       ) : null}
+      <Slider label="Igualar la luz y el tono entre tomas" value={color.match} min={0} max={1} origin={0.5} onBegin={begin} onChange={(match) => drag(patch({ match }))} />
+      <Field label="Dejar un solo color" note={color.keep == null ? undefined : 'El resto queda en blanco y negro.'}>
+        <Swatches label="Dejar un solo color" none="Todos los colores" options={KEEP_HUES.map((k) => ({ value: k.hue, name: k.name, color: k.color }))} value={color.keep} onChange={(keep) => set(patch({ keep }))} />
+      </Field>
       {FINE.map(({ key, label }) => (
         <Slider key={key} label={label} value={color[key]} min={-1} max={1} origin={0} format={signed} onBegin={begin} onChange={(v) => drag(patch({ [key]: v }))} />
       ))}
+      <Slider label="Nitidez" value={color.detail} min={0} max={1} onBegin={begin} onChange={(detail) => drag(patch({ detail }))} />
       <Slider label="Viñeta" value={color.vignette} min={0} max={1} onBegin={begin} onChange={(vignette) => drag(patch({ vignette }))} />
       <Slider label="Grano" value={color.grain} min={0} max={1} onBegin={begin} onChange={(grain) => drag(patch({ grain }))} />
       {color.lut ? (
@@ -103,7 +94,5 @@ export function ColorPanel({ settings, set, drag, begin, sample }: PanelProps & 
 }
 
 const styles = StyleSheet.create({
-  look: { width: 66, height: 84, borderRadius: radius.s + 2, borderWidth: 2, borderColor: 'transparent', backgroundColor: palette.raised, padding: 2 },
-  sample: { flex: 1, borderRadius: radius.s - 2 },
   lut: { flexDirection: 'row', alignItems: 'center', backgroundColor: palette.raised, borderRadius: radius.s, paddingLeft: space.m, height: 56 },
 });

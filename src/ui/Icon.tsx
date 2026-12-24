@@ -32,6 +32,17 @@ import RefreshCw from 'lucide-react-native/icons/refresh-cw';
 import Shuffle from 'lucide-react-native/icons/shuffle';
 import Star from 'lucide-react-native/icons/star';
 
+import AudioLines from 'lucide-react-native/icons/audio-lines';
+import Aperture from 'lucide-react-native/icons/aperture';
+import Hand from 'lucide-react-native/icons/hand';
+import ImageIcon from 'lucide-react-native/icons/image';
+import Images from 'lucide-react-native/icons/images';
+import Layers from 'lucide-react-native/icons/layers';
+import PenLine from 'lucide-react-native/icons/pen-line';
+import ScanEye from 'lucide-react-native/icons/scan-eye';
+import Smile from 'lucide-react-native/icons/smile';
+import MicVocal from 'lucide-react-native/icons/mic-vocal';
+
 import { color } from './theme';
 
 const icons = {
@@ -68,6 +79,16 @@ const icons = {
   refresh: RefreshCw,
   shuffle: Shuffle,
   star: Star,
+  sound: AudioLines,
+  effects: Aperture,
+  hand: Hand,
+  image: ImageIcon,
+  photos: Images,
+  layers: Layers,
+  draw: PenLine,
+  look: ScanEye,
+  emoji: Smile,
+  voice: MicVocal,
 };
 
 export type IconName = keyof typeof icons;

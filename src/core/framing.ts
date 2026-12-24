@@ -14,6 +14,11 @@ export function visibleShare(source: number, output: number): { w: number; h: nu
   return { w: Math.min(1, output / source), h: Math.min(1, source / output) };
 }
 
+/** Parte del cuadro final que ocupa una imagen entera, sin recortar. */
+export function insideShare(source: number, output: number): { w: number; h: number } {
+  return { w: Math.min(1, source / output), h: Math.min(1, output / source) };
+}
+
 /** Rectángulo del original (de 0 a 1) que se ve en un punto del clip. Nunca se sale de la imagen. */
 export function frameRect(framing: Framing | null | undefined, source: number, output: number, progress: number, punch = 1): Rect {
   const share = visibleShare(source, output);
@@ -64,7 +69,7 @@ function followSubject(near: Sighting[], wanted: 'any' | SubjectKind): Sighting[
     if (best) best.push(seen);
     else tracks.push([seen]);
   }
-  const weight = (s: Sighting) => s.score * Math.sqrt(s.box[2] * s.box[3]) * (s.kind === wanted ? 3 : 1);
+  const weight = (s: Sighting) => s.score * Math.sqrt(s.box[2] * s.box[3]) * (s.kind === wanted ? 3 : s.kind === 'object' ? 0.4 : 1);
   const total = (track: Sighting[]) => track.reduce((sum, s) => sum + weight(s), 0);
   return tracks.reduce((a, b) => (total(b) > total(a) ? b : a));
 }

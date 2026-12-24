@@ -1,9 +1,13 @@
 {
   "name": "autocut-ai",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "main": "expo-router/entry",
   "dependencies": {
+    "@expo-google-fonts/anton": "^0.4.2",
+    "@expo-google-fonts/caveat": "^0.4.2",
     "@expo-google-fonts/geist": "^0.4.2",
+    "@expo-google-fonts/instrument-serif": "^0.4.1",
+    "@expo-google-fonts/space-mono": "^0.4.2",
     "@mediabunny/aac-encoder": "1.66.8",
     "@mediapipe/tasks-vision": "0.10.21",
     "@react-native-async-storage/async-storage": "2.2.0",

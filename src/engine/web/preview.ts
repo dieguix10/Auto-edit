@@ -164,7 +164,10 @@ export class Preview {
   private restart: ReturnType<typeof setTimeout> | undefined;
 
   constructor(private readonly listener: Listener) {
-    void loadOverlayFonts().then(() => this.still());
+    void loadOverlayFonts().then(() => {
+      this.overlay?.refresh();
+      this.still();
+    });
   }
 
   resize(width: number, height: number): void {
@@ -177,14 +180,27 @@ export class Preview {
   private makePainter(): void {
     this.painter?.dispose();
     this.painter = createPainter(this.size.width, this.size.height);
+    this.overlay?.dispose();
     this.overlay = new Overlay(this.size.width, this.size.height);
-    if (this.montage) this.painter.setLook(this.montage.grade, this.montage.lut);
+    if (this.montage) {
+      this.painter.setLook(this.montage);
+      this.loadImages();
+    }
     this.listener.onCanvas(this.painter.canvas);
   }
 
+  private loadImages(): void {
+    const { overlay, montage } = this;
+    if (!overlay || !montage || Object.keys(montage.images).length === 0) return;
+    void overlay.load(montage.images).then(
+      () => this.overlay === overlay && this.still(),
+      () => {},
+    );
+  }
+
   setMontage(montage: Montage): void {
-    const shotKey = JSON.stringify(montage.shots.map((s) => [s.uri, s.start, s.duration, s.speed]));
-    const soundKey = JSON.stringify([shotKey, montage.shots.map((s) => [s.volume, s.in, s.out]), montage.music, montage.duck]);
+    const shotKey = JSON.stringify(montage.shots.map((s) => [s.uri, s.start, s.duration, s.speed, s.ramp]));
+    const soundKey = JSON.stringify([shotKey, montage.shots.map((s) => [s.volume, s.in, s.out]), montage.music, montage.duck, montage.cues, montage.cueLevel, montage.ambience]);
     const shotsChanged = shotKey !== this.shotKey;
     const soundChanged = soundKey !== this.soundKey;
     this.shotKey = shotKey;
@@ -193,7 +209,8 @@ export class Preview {
     this.offsets = clipOffsets(montage.shots);
     this.total = montage.shots.reduce((sum, s) => sum + s.duration, 0);
     this.time = Math.min(this.time, this.total);
-    this.painter?.setLook(montage.grade, montage.lut);
+    this.painter?.setLook(montage);
+    this.loadImages();
     if (soundChanged) {
       this.mixer?.dispose();
       this.mixer = new Mixer(montage);
@@ -214,7 +231,7 @@ export class Preview {
 
   private scene(t: number, still: boolean): Scene | null {
     const m = this.montage;
-    return m && sceneAt(m.shots, this.offsets, t, m.aspect, m.transition, m.title, still);
+    return m && sceneAt(m, this.offsets, t, still);
   }
 
   // --- en pausa ---
@@ -232,7 +249,7 @@ export class Preview {
   /** Dibuja el instante actual. Si se pide otro mientras busca el fotograma, solo llega el último. */
   private still(): void {
     this.again = true;
-    if (this.drawing) return;
+    if (this.drawing || this.playing) return;
     this.drawing = true;
     void (async () => {
       while (this.again) {
@@ -249,17 +266,9 @@ export class Preview {
   }
 
   private paint(scene: Scene, main: Picture | null, under: Picture | null, time: number): void {
-    if (!this.painter || !this.overlay) return;
+    if (!this.painter || !this.overlay || !this.montage) return;
     if (this.painter.lost) this.makePainter();
-    this.painter.draw({
-      main,
-      rect: scene.layer.rect,
-      under: scene.under && under ? { picture: under, rect: scene.under.rect, mix: scene.under.mix } : null,
-      black: scene.black,
-      white: scene.white,
-      overlay: this.overlay.draw(scene, this.montage?.title ?? null),
-      time,
-    });
+    this.painter.draw({ scene, main, under, overlay: this.overlay.draw(scene, this.montage, time), time });
   }
 
   // --- en marcha ---
@@ -430,6 +439,8 @@ export class Preview {
     this.mixer?.dispose();
     this.painter?.dispose();
     this.painter = null;
+    this.overlay?.dispose();
+    this.overlay = null;
     this.montage = null;
   }
 }

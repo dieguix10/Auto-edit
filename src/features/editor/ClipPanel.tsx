@@ -1,12 +1,18 @@
 import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
+import { CLIP_EFFECT_ORDER, CLIP_EFFECTS, RAMP_ORDER, RAMPS, SOUND_ORDER, SOUNDS } from '@/core/effects';
 import { visibleShare } from '@/core/framing';
 import { aspectOf } from '@/core/output';
 import { alternateWindow } from '@/core/planner';
+import { explain } from '@/core/story';
+import { TRANSITION_ORDER, TRANSITIONS } from '@/core/styles';
 import { patchClip, setSpeed, speedOf } from '@/core/timeline';
-import type { Clip, EditSettings, Framing, MediaItem } from '@/core/types';
+import type { Clip, ClipEffect, EditSettings, Framing, MediaItem, Ramp, SfxId, TransitionKind } from '@/core/types';
+import { playSfx } from '@/data/soundTest';
 import { Button } from '@/ui/Button';
+import { Chips } from '@/ui/Chips';
+import { Field } from '@/ui/Field';
 import { Segmented } from '@/ui/Segmented';
 import { Slider } from '@/ui/Slider';
 import { Text } from '@/ui/Text';
@@ -23,6 +29,7 @@ const SPEEDS = [
 ];
 const CENTER: Framing = { x: 0.5, y: 0.5, zoom: 1 };
 const PUSH = 1.18;
+const NONE = 'default';
 
 type Motion = 'none' | 'in' | 'out';
 
@@ -34,9 +41,10 @@ interface Props {
   history: ReturnType<typeof useTimelineHistory>;
 }
 
-/** Ajustes del clip elegido: velocidad, volumen, encuadre y texto. */
+/** Ajustes del clip elegido: efecto, velocidad, encuadre, cómo entra, sonido y texto. */
 export function ClipPanel({ clip, clips, media, settings, history }: Props) {
   const [noMore, setNoMore] = useState(false);
+  const first = clips[0]?.id === clip.id;
   const framing = clip.framing ?? CENTER;
   const share = visibleShare(media.width / media.height || 1, aspectOf(settings.format));
   const zoom = Math.max(framing.zoom, framing.toZoom ?? 1);
@@ -64,14 +72,32 @@ export function ClipPanel({ clip, clips, media, settings, history }: Props) {
 
   return (
     <View style={{ gap: space.l }}>
+      {clip.note ? (
+        <Text variant="small" tone="dim">
+          {explain(clip.note)}
+        </Text>
+      ) : null}
+      <Field label="Efecto">
+        <Chips<ClipEffect | typeof NONE>
+          label="Efecto del clip"
+          value={clip.effect ?? NONE}
+          onChange={(v) => patch({ effect: v === NONE ? undefined : v })}
+          options={[{ value: NONE, label: 'Ninguno' }, ...CLIP_EFFECT_ORDER.map((value) => ({ value, label: CLIP_EFFECTS[value] }))]}
+        />
+      </Field>
       {media.kind === 'video' ? (
         <>
-          <View style={{ gap: space.s }}>
-            <Text variant="small" tone="dim">
-              Velocidad
-            </Text>
+          <Field label="Velocidad">
             <Segmented label="Velocidad" options={SPEEDS} value={speedOf(clip)} onChange={(speed) => history.apply((list) => setSpeed(list, clip.id, speed))} />
-          </View>
+          </Field>
+          <Field label="Cambio de velocidad">
+            <Chips<Ramp | typeof NONE>
+              label="Cambio de velocidad"
+              value={clip.ramp ?? NONE}
+              onChange={(v) => patch({ ramp: v === NONE ? undefined : v })}
+              options={[{ value: NONE, label: 'Constante' }, ...RAMP_ORDER.map((value) => ({ value, label: RAMPS[value] }))]}
+            />
+          </Field>
           {media.hasAudio === false ? null : (
             <Slider label="Volumen del clip" value={clip.volume ?? 1} min={0} max={2} origin={1} onBegin={history.checkpoint} onChange={(volume) => drag({ volume })} />
           )}
@@ -93,10 +119,7 @@ export function ClipPanel({ clip, clips, media, settings, history }: Props) {
       {share.h / zoom < 0.98 ? (
         <Slider label="Encuadre vertical" value={framing.y} min={0} max={1} origin={0.5} onBegin={history.checkpoint} onChange={(y) => place({ y })} />
       ) : null}
-      <View style={{ gap: space.s }}>
-        <Text variant="small" tone="dim">
-          Movimiento de cámara
-        </Text>
+      <Field label="Movimiento de cámara">
         <Segmented
           label="Movimiento de cámara"
           value={motion}
@@ -107,7 +130,28 @@ export function ClipPanel({ clip, clips, media, settings, history }: Props) {
             { value: 'out', label: 'Alejarse' },
           ]}
         />
-      </View>
+      </Field>
+      {first ? null : (
+        <Field label="Transición al entrar">
+          <Chips<TransitionKind | 'cut' | typeof NONE>
+            label="Transición al entrar"
+            value={clip.transition ?? NONE}
+            onChange={(v) => patch({ transition: v === NONE ? undefined : v })}
+            options={[{ value: NONE, label: 'La del montaje' }, { value: 'cut', label: 'Corte' }, ...TRANSITION_ORDER.map((value) => ({ value, label: TRANSITIONS[value].name }))]}
+          />
+        </Field>
+      )}
+      <Field label="Sonido al entrar">
+        <Chips<SfxId | 'none' | 'auto'>
+          label="Sonido al entrar"
+          value={clip.sound ?? 'auto'}
+          onChange={(v) => {
+            if (v !== 'auto' && v !== 'none') playSfx(v, settings.design.level);
+            patch({ sound: v === 'auto' ? undefined : v });
+          }}
+          options={[{ value: 'auto', label: 'Automático' }, { value: 'none', label: 'Ninguno' }, ...SOUND_ORDER.map((value) => ({ value, label: SOUNDS[value] }))]}
+        />
+      </Field>
 
       <TextInput
         value={clip.text ?? ''}

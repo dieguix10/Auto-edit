@@ -103,7 +103,8 @@ describe('exportación', () => {
     const { record } = await exportMontage(project, { resolution: '1080p', fps: 30, quality: 'normal' }, { render }, store, {});
     expect(job).toMatchObject({ width: 1080, height: 1920, fps: 30 });
     expect(job!.montage.shots.map((s) => [s.uri, s.start, s.duration])).toEqual([['file:///ref-a', 2, 3], ['file:///ref-b', 0, 4]]);
-    expect(job!.montage.shots[0].out).toBeGreaterThan(0);
+    expect(job!.montage.shots[1]).toMatchObject({ enter: 'dissolve' });
+    expect(job!.montage.shots[1].in).toBeGreaterThan(0);
     expect(record).toMatchObject({ ref: 'out', size: 123, duration: 7 });
     expect(store.discardTemporary).toHaveBeenCalledWith('file:///tmp/x.mp4');
   });

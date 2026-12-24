@@ -1,6 +1,8 @@
 import { createId } from './id';
 import { MIN_CLIP } from './planner';
+import { warp } from './ramp';
 import { FADE_SECONDS, TRANSITIONS } from './styles';
+import { secondsOf } from './transitions';
 import type { Clip, MediaItem, TransitionKind, TransitionLevel } from './types';
 
 /** Operaciones puras: reciben una línea de tiempo y devuelven otra. */
@@ -86,19 +88,28 @@ export function splitAt(clips: Clip[], time: number, media: MediaItem[]): Clip[]
   const { index, local } = locate(clips, time)!;
   const clip = clips[index];
   const isPhoto = media.find((m) => m.id === clip.mediaId)?.kind === 'photo';
-  const first = { ...clip, duration: local };
+  // Una rampa partida no se puede continuar: cada mitad queda con la velocidad media que llevaba.
+  const { ramp, ...plain } = clip;
+  const used = sourceSpan(clip) * warp(ramp, local / clip.duration);
+  const left = clip.duration - local;
+  const paced = (span: number, seconds: number) => (ramp ? { speed: clamp(span / seconds, SPEEDS.min, SPEEDS.max) } : null);
+  const first = { ...plain, duration: local, ...paced(used, local) };
   const second = {
-    ...clip,
+    ...plain,
     id: createId('clip'),
-    start: isPhoto ? 0 : clip.start + local * speedOf(clip),
-    duration: clip.duration - local,
+    start: isPhoto ? 0 : clip.start + used,
+    duration: left,
+    // El corte lo pone quien edita: sin transición ni sonido heredados del clip original.
+    transition: undefined,
+    sound: undefined,
+    ...paced(sourceSpan(clip) - used, left),
   };
   return [...clips.slice(0, index), first, second, ...clips.slice(index + 1)];
 }
 
 /** Dos tramos consecutivos del mismo archivo sin salto entre ellos: ahí no hay corte que fundir. */
 export function isContinuous(a: Clip | undefined, b: Clip | undefined): boolean {
-  return !!a && !!b && a.mediaId === b.mediaId && speedOf(a) === speedOf(b) && Math.abs(a.start + sourceSpan(a) - b.start) < 0.02;
+  return !!a && !!b && !b.transition && a.mediaId === b.mediaId && speedOf(a) === speedOf(b) && a.ramp === b.ramp && Math.abs(a.start + sourceSpan(a) - b.start) < 0.02;
 }
 
 /**
@@ -116,15 +127,30 @@ export function clipFades(clips: Clip[], level: TransitionLevel): { fadeIn: numb
   });
 }
 
-/** Segundos de transición a la entrada y a la salida de cada clip, según el tipo. */
-export function clipEdges(clips: Clip[], kind: TransitionKind, level: TransitionLevel): { in: number; out: number }[] {
-  if (kind === 'black') return clipFades(clips, level).map((f) => ({ in: f.fadeIn, out: f.fadeOut }));
-  const base = TRANSITIONS[kind].seconds[level];
-  return clips.map((c, i) => {
-    const size = Math.min(base, c.duration * 0.45);
-    const enters = i > 0 && !isContinuous(clips[i - 1], c);
-    const leaves = kind === 'zoom' && i < clips.length - 1 && !isContinuous(c, clips[i + 1]);
-    return { in: enters ? size : 0, out: leaves ? size : 0 };
+export interface ClipEdges {
+  enter: TransitionKind;
+  in: number;
+  leave: TransitionKind;
+  out: number;
+}
+
+/** Transición a la entrada y a la salida de cada clip. Cada corte tiene una sola, la del clip que entra. */
+export function clipEdges(clips: Clip[], kinds: (TransitionKind | 'cut')[], level: TransitionLevel): ClipEdges[] {
+  const fades = clipFades(clips, level);
+  return clips.map((c, i): ClipEdges => {
+    const enter = kinds[i];
+    const next = clips[i + 1];
+    // Tras el último clip no hay corte, pero un montaje que funde a negro también termina en negro.
+    const leave = next ? kinds[i + 1] : enter === 'black' ? 'black' : 'cut';
+    const size = (kind: TransitionKind | 'cut', own: boolean) => Math.min(secondsOf(kind, level, own), c.duration * (kind === 'black' ? 1 / 3 : 0.45));
+    const starts = enter !== 'cut' && (i === 0 ? enter === 'black' && !c.transition : !isContinuous(clips[i - 1], c));
+    const ends = leave !== 'cut' && (next ? TRANSITIONS[leave].bothSides && !isContinuous(c, next) : true);
+    return {
+      enter: enter === 'cut' ? 'black' : enter,
+      in: !starts ? 0 : i === 0 ? fades[0].fadeIn : size(enter, !!c.transition),
+      leave: leave === 'cut' ? 'black' : leave,
+      out: ends ? size(leave, !!next?.transition) : 0,
+    };
   });
 }
 

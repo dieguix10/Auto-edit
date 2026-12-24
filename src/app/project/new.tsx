@@ -1,10 +1,14 @@
+import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 
+import { LOOKS } from '@/core/color';
 import { clock, dayMonth, plural } from '@/core/format';
-import { basicOnly, changeDuration, DURATIONS, makeSettings, TEMPLATES } from '@/core/styles';
-import type { EditSettings, MediaItem } from '@/core/types';
+import { layOut } from '@/core/planner';
+import { basicOnly, changeDuration, DURATIONS, makeSettings, STYLES, TRANSITIONS } from '@/core/styles';
+import { STARTS, TEMPLATES } from '@/core/templates';
+import type { EditSettings, MediaItem, StyleId } from '@/core/types';
 import { deleteFile } from '@/data/mediaStore';
 import { usePreferences } from '@/data/preferences';
 import { usePresets } from '@/data/presets';
@@ -12,6 +16,7 @@ import { useProjects } from '@/data/projects';
 import { engine } from '@/engine/engine';
 import { MaterialCell } from '@/features/media/MaterialCell';
 import { pickMedia } from '@/features/media/pickMedia';
+import { useCover, type Coverable } from '@/features/media/useCover';
 import { errorMessage } from '@/engine/types';
 import { Button } from '@/ui/Button';
 import { FormatPicker } from '@/ui/FormatPicker';
@@ -27,17 +32,25 @@ import { color, font, MAX_WIDTH, radius, space } from '@/ui/theme';
 const COLUMNS = 3;
 
 export default function NewProject() {
-  const params = useLocalSearchParams<{ template?: string; preset?: string }>();
+  const params = useLocalSearchParams<{ template?: string; preset?: string; style?: string; start?: string }>();
   const presets = usePresets((s) => s.presets);
-  const template = TEMPLATES.find((t) => t.id === params.template) ?? presets.find((p) => p.id === params.preset);
   const defaultFormat = usePreferences((s) => s.format);
-  const create = useProjects((s) => s.create);
+  const start = STARTS.find((s) => s.id === params.start);
+  const [template] = useState((): (Coverable & { summary?: string }) | null => {
+    const found = TEMPLATES.find((t) => t.id === params.template) ?? presets.find((p) => p.id === params.preset);
+    if (found) return found;
+    const style = params.style && params.style in STYLES ? STYLES[params.style as StyleId] : null;
+    return style && { id: `style-${style.id}`, name: style.name, summary: style.promise, settings: makeSettings({ style: style.id }) };
+  });
+  const manual = start?.id === 'manual';
+  const title = template?.name ?? start?.name ?? 'Nuevo proyecto';
+  const { create, update } = useProjects.getState();
 
   const [name, setName] = useState('');
   const [media, setMedia] = useState<MediaItem[]>([]);
   const [settings, setSettings] = useState<EditSettings>(() => {
-    const start = template?.settings ?? makeSettings({ style: 'cinematic', format: defaultFormat });
-    return engine.canCompose ? start : basicOnly(start);
+    const first = template?.settings ?? (start ?? STARTS[0]).settings(defaultFormat);
+    return engine.canCompose ? first : basicOnly(first);
   });
   const [importing, setImporting] = useState<{ total: number; done: number } | null>(null);
   const [problems, setProblems] = useState<string[]>([]);
@@ -46,7 +59,7 @@ export default function NewProject() {
 
   const { width } = useWindowDimensions();
   const cell = (Math.min(width, MAX_WIDTH) - space.gutter * 2 - space.s * (COLUMNS - 1)) / COLUMNS;
-  const placeholder = `${template?.name ?? 'Montaje'} ${today}`;
+  const placeholder = `${template || start ? title : 'Montaje'} ${today}`;
   const footage = media.reduce((sum, m) => sum + m.duration, 0);
 
   // Si se sale sin crear el proyecto, las copias importadas sobran.
@@ -89,14 +102,16 @@ export default function NewProject() {
   const next = () => {
     draft.current.kept = true;
     const project = create(name.trim() || placeholder, settings, media);
-    router.replace(`/project/${project.id}/auto`);
+    if (manual) update(project.id, { timeline: layOut(media) });
+    router.replace(manual ? `/project/${project.id}/editor` : `/project/${project.id}/auto`);
   };
 
   return (
     <Screen
-      title={template ? template.name : 'Nuevo proyecto'}
-      footer={<Button label="Continuar" onPress={next} disabled={media.length === 0 || importing != null} />}
+      title={title}
+      footer={<Button label={manual ? 'Abrir el editor' : 'Continuar'} onPress={next} disabled={media.length === 0 || importing != null} />}
     >
+      {template ? <Intro template={template} /> : null}
       <Section
         title="Material"
         aside={media.length > 0 ? `${plural(media.length, 'archivo', 'archivos')}${footage > 0 ? ` · ${clock(footage)}` : ''}` : undefined}
@@ -107,7 +122,7 @@ export default function NewProject() {
               <Icon name="plus" size={22} tint={color.onLight} />
             </View>
             <View style={{ alignItems: 'center', gap: 2 }}>
-              <Text variant="heading">Elige vídeos y fotos</Text>
+              <Text variant="heading">{start?.ask ?? 'Elige vídeos y fotos'}</Text>
               <Text variant="small" tone="faint">
                 Puedes marcar varios a la vez
               </Text>
@@ -154,9 +169,11 @@ export default function NewProject() {
         <FormatPicker value={settings.format} onChange={(format) => setSettings({ ...settings, format })} />
       </Section>
 
-      <Section title="Duración aproximada">
-        <Segmented label="Duración" options={DURATIONS} value={settings.targetDuration} onChange={(d) => setSettings(changeDuration(settings, d))} />
-      </Section>
+      {manual ? null : (
+        <Section title="Duración aproximada">
+          <Segmented label="Duración" options={DURATIONS} value={settings.targetDuration} onChange={(d) => setSettings(changeDuration(settings, d))} />
+        </Section>
+      )}
 
       <Section title="Nombre">
         <TextInput
@@ -174,7 +191,34 @@ export default function NewProject() {
   );
 }
 
+/** Recuerda qué se ha elegido y qué trae puesto. */
+function Intro({ template }: { template: Coverable & { summary?: string } }) {
+  const cover = useCover(template);
+  const { music, transition, transitions, color: look, title } = template.settings;
+  const facts = engine.canCompose
+    ? [
+        music ? `Música ${music.name}` : 'Sin música',
+        transitions === 'none' ? 'Cortes limpios' : transition === 'mixed' ? 'Transiciones variadas' : TRANSITIONS[transition].name,
+        look.look === 'natural' ? null : `Color ${LOOKS[look.look].name}`,
+        title ? 'Con título' : null,
+      ].filter(Boolean)
+    : [];
+  return (
+    <View style={styles.intro}>
+      <Image source={cover} style={styles.cover} contentFit="cover" transition={160} />
+      <View style={{ flex: 1, gap: 4 }}>
+        <Text variant="title">{template.summary ?? 'Tu estilo guardado'}</Text>
+        <Text variant="small" tone="dim">
+          {facts.join(' · ')}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  intro: { flexDirection: 'row', alignItems: 'center', gap: space.l },
+  cover: { width: 84, height: 105, borderRadius: radius.m, backgroundColor: color.raised },
   empty: { height: 208, borderRadius: radius.l, backgroundColor: color.surface, alignItems: 'center', justifyContent: 'center', gap: space.l },
   plus: { width: 48, height: 48, borderRadius: radius.full, backgroundColor: color.text, alignItems: 'center', justifyContent: 'center' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s },

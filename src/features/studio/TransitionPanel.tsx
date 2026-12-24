@@ -27,10 +27,10 @@ export function TransitionPanel({ settings, set, kinds = true }: PanelProps & { 
             label="Tipo de transición"
             value={settings.transition}
             onChange={(transition) => set({ transition })}
-            options={TRANSITION_ORDER.map((value) => ({ value, label: TRANSITIONS[value].name }))}
+            options={[{ value: 'mixed', label: 'Variadas' }, ...TRANSITION_ORDER.map((value) => ({ value, label: TRANSITIONS[value].name }))]}
           />
           <Text variant="small" tone="faint">
-            {TRANSITIONS[settings.transition].summary}.
+            {settings.transition === 'mixed' ? 'Reparte varias: las más fuertes, en los cortes que más lo piden' : TRANSITIONS[settings.transition].summary}.
           </Text>
         </>
       ) : null}

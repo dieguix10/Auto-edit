@@ -1,15 +1,23 @@
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
+import { View } from 'react-native';
 
-import { bytes } from '@/core/format';
+import { bytes, plural } from '@/core/format';
+import { traitLiked } from '@/core/story';
+import { habits } from '@/core/taste';
 import { usePreferences } from '@/data/preferences';
 import { projectBytes, useRecentProjects } from '@/data/projects';
+import { useTaste } from '@/data/taste';
 import { engine } from '@/engine/engine';
+import { Button } from '@/ui/Button';
 import { FormatPicker } from '@/ui/FormatPicker';
 import { Notice } from '@/ui/Notice';
 import { Group, Row, Section } from '@/ui/Section';
 import { Segmented } from '@/ui/Segmented';
 import { TabPage } from '@/ui/TabPage';
+import { Text } from '@/ui/Text';
+import { Toggle } from '@/ui/Toggle';
+import { space } from '@/ui/theme';
 
 export default function Settings() {
   const { format, resolution, fps, set } = usePreferences();
@@ -19,6 +27,9 @@ export default function Settings() {
     <TabPage title="Ajustes">
       <Section title="Formato por defecto">
         <FormatPicker value={format} onChange={(v) => set({ format: v })} />
+        <Text variant="small" tone="faint">
+          Los estilos y las plantillas traen el suyo.
+        </Text>
       </Section>
       <Section title="Calidad de exportación">
         <Segmented
@@ -41,6 +52,7 @@ export default function Settings() {
           ]}
         />
       </Section>
+      <Learned />
       <Section title="Aplicación">
         <Group>
           <Row title="Almacenamiento" value={bytes(used)} onPress={() => router.push('/storage')} />
@@ -52,5 +64,27 @@ export default function Settings() {
       </Section>
       {engine.limitation ? <Notice>{engine.limitation}</Notice> : null}
     </TabPage>
+  );
+}
+
+/** Lo que se ha aprendido, a la vista y con la opción de borrarlo. */
+function Learned() {
+  const { taste, enabled, setEnabled, forget } = useTaste();
+  const known = habits(taste);
+  const list = (likes: boolean) => known.filter((h) => h.likes === likes).map((h) => traitLiked(h.trait)).join(', ');
+  return (
+    <Section title="Tu forma de editar">
+      <View style={{ gap: space.m }}>
+        <Toggle label="Aprender de mis cambios" detail="Compara lo que propone con lo que exportas" value={enabled} onChange={setEnabled} />
+        <Text variant="small" tone="faint">
+          {taste.projects === 0
+            ? 'Todavía no ha aprendido nada. Empezará cuando exportes un montaje automático.'
+            : known.length === 0
+              ? `Ha mirado ${plural(taste.projects, 'montaje', 'montajes')}. Aún no ve una costumbre clara.`
+              : [list(true) && `Sueles conservar: ${list(true)}.`, list(false) && `Sueles quitar: ${list(false)}.`].filter(Boolean).join(' ')}
+        </Text>
+        {taste.projects > 0 ? <Button label="Borrar lo aprendido" kind="secondary" onPress={forget} /> : null}
+      </View>
+    </Section>
   );
 }

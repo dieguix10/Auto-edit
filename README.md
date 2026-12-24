@@ -1,6 +1,6 @@
 # AutoCut AI
 
-Editor de vídeo automático para iPhone: eliges las tomas, mira y escucha cada una, monta a ritmo de la música y te deja retocar. Todo en el dispositivo.
+Editor de vídeo automático para todo tipo de contenido: viajes, redes, recuerdos, eventos, comida, deporte, producto o vídeos hablados. Eliges las tomas, mira y escucha cada una, monta con estructura y a ritmo de la música, y te deja retocarlo todo. Se procesa en el dispositivo.
 
 Las decisiones técnicas y el plan por fases están en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md).
 
@@ -62,6 +62,7 @@ El motor Swift todavía no se ha compilado con las herramientas de Apple, así q
 | `npm run build:web` | Genera la versión web instalable en `dist/` |
 | `npm run build:flat` | Genera la web en archivos sueltos en `dist-flat/` |
 | `python tools/compose_music.py` | Vuelve a sintetizar la música (necesita numpy, scipy y ffmpeg) |
+| `python tools/render_art.py` | Vuelve a dibujar las ilustraciones de la portada |
 
 ## Licencias de terceros
 
@@ -69,5 +70,5 @@ El motor Swift todavía no se ha compilado con las herramientas de Apple, así q
 | --- | --- |
 | Modelo EfficientDet-Lite0 y MediaPipe Tasks (`public/ai-*`) | Apache 2.0, Google |
 | Mediabunny y su codificador AAC | MPL 2.0. El codificador incluye código de FFmpeg (LGPL 2.1) |
-| Geist (tipografía) | SIL Open Font License |
+| Geist, Anton, Caveat, Instrument Serif y Space Mono (tipografías) | SIL Open Font License |
 | Lucide (iconos) | ISC |

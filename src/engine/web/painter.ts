@@ -1,7 +1,7 @@
-import type { Grade } from '@/core/color';
-import type { Rect } from '@/core/framing';
+import type { Layer, Scene } from '@/core/scene';
 
 import type { Montage } from '../types';
+import { ATMOSPHERE_INDEX, FRAGMENT, VERTEX } from './shader';
 import { makeCanvas } from './source';
 
 export interface Picture {
@@ -13,88 +13,42 @@ export interface Picture {
 }
 
 export interface Frame {
+  scene: Omit<Scene, 'text' | 'textAlpha' | 'title' | 'items'>;
   main: Picture | null;
-  rect: Rect;
-  under: { picture: Picture; rect: Rect; mix: number } | null;
-  black: number;
-  white: number;
+  under: Picture | null;
   overlay: { key: string; image: HTMLCanvasElement } | null;
-  /** Semilla del grano. */
+  /** Segundo del montaje: mueve el grano, las partículas y las luces. */
   time: number;
 }
+
+/** Lo que no cambia de un fotograma a otro. */
+export type Look = Pick<Montage, 'grade' | 'lut' | 'effects' | 'fit'>;
 
 export interface Painter {
   readonly canvas: HTMLCanvasElement;
   readonly hasColor: boolean;
   readonly lost: boolean;
-  setLook(grade: Grade, lut: Montage['lut']): void;
+  setLook(look: Look): void;
   draw(frame: Frame): void;
   dispose(): void;
 }
 
-const VERTEX = `#version 300 es
-out vec2 uv;
-void main() {
-  vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
-  uv = vec2(p.x, 1.0 - p.y);
-  gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
-}`;
+const TEXTURES = ['uMain', 'uUnder', 'uText', 'uLut', 'uHalo'] as const;
 
-const FRAGMENT = `#version 300 es
-precision highp float;
-precision highp sampler3D;
-in vec2 uv;
-out vec4 color;
-uniform sampler2D uMain, uUnder, uText;
-uniform sampler3D uLut;
-uniform vec4 uRect, uUnderRect;
-uniform vec2 uSize;
-uniform float uMix, uBlack, uWhite, uHasText, uLutSize, uLutAmount, uTime;
-uniform float uExposure, uContrast, uSaturation, uWarmth, uFade, uVignette, uGrain;
-uniform vec3 uShadows, uHighlights;
+/** El halo del brillo es todo desenfoque: a la sexta parte de tamaño se ve igual y cuesta 36 veces menos. */
+const HALO_SCALE = 6;
 
-float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
-
-vec3 grade(vec3 c) {
-  c = pow(pow(max(c, 0.0), vec3(2.2)) * exp2(uExposure * 1.6), vec3(1.0 / 2.2));
-  c *= vec3(1.0 + 0.16 * uWarmth, 1.0 + 0.02 * uWarmth, 1.0 - 0.18 * uWarmth);
-  c = clamp(c, 0.0, 1.0);
-  // Curva en S al subir el contraste: no quema los blancos ni ciega los negros.
-  c = uContrast >= 0.0 ? mix(c, c * c * (3.0 - 2.0 * c), min(uContrast, 1.0) * 1.2) : mix(c, vec3(0.45), -uContrast * 0.6);
-  float l = luma(c);
-  c += uShadows * (1.0 - l) * (1.0 - l) + uHighlights * l;
-  c = mix(vec3(luma(c)), c, 1.0 + uSaturation);
-  return c * (1.0 - uFade) + uFade * vec3(0.62, 0.6, 0.6);
-}
-
-float noise(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233)) + uTime) * 43758.5453); }
-
-void main() {
-  vec3 c = texture(uMain, uRect.xy + uv * uRect.zw).rgb;
-  if (uMix > 0.0) c = mix(c, texture(uUnder, uUnderRect.xy + uv * uUnderRect.zw).rgb, uMix);
-  c = clamp(grade(c), 0.0, 1.0);
-  if (uLutAmount > 0.0) c = mix(c, texture(uLut, (c * (uLutSize - 1.0) + 0.5) / uLutSize).rgb, uLutAmount);
-  vec2 q = (uv - 0.5) * vec2(uSize.x / uSize.y, 1.0) / max(1.0, uSize.x / uSize.y) * 1.25;
-  c *= 1.0 - uVignette * 0.85 * smoothstep(0.25, 0.95, length(q) * 1.15);
-  float g = noise(floor(uv * uSize / max(1.0, min(uSize.x, uSize.y) / 720.0))) - 0.5;
-  c += g * uGrain * 0.16 * (1.0 - 0.6 * luma(c));
-  c = mix(c, vec3(1.0), uWhite) * (1.0 - uBlack);
-  if (uHasText > 0.0) {
-    vec4 t = texture(uText, uv);
-    c = c * (1.0 - t.a) + t.rgb;
-  }
-  color = vec4(c, 1.0);
-}`;
-
-const TEXTURES = ['uMain', 'uUnder', 'uText', 'uLut'] as const;
-
-/** Compone cada fotograma en la tarjeta gráfica: encuadre, transiciones, color y texto en una pasada. */
+/** Compone cada fotograma en la tarjeta gráfica. */
 class GlPainter implements Painter {
   readonly hasColor = true;
   private readonly uniforms = new Map<string, WebGLUniformLocation | null>();
   private readonly keys = ['', '', ''];
+  /** Si la textura tiene ya sus versiones reducidas, que hacen falta para desenfocar. */
+  private readonly reduced = [false, false, false];
   private readonly program: WebGLProgram;
-  private lut: Montage['lut'] = null;
+  private table: NonNullable<Montage['lut']>['table'] | null = null;
+  private softens = false;
+  private readonly halo: { texture: WebGLTexture | null; buffer: WebGLFramebuffer; width: number; height: number };
 
   constructor(
     readonly canvas: HTMLCanvasElement,
@@ -125,6 +79,16 @@ class GlPainter implements Painter {
       }
       gl.uniform1i(this.at(name), unit);
     });
+    // La última textura activa es la del halo.
+    const width = Math.max(1, Math.round(canvas.width / HALO_SCALE));
+    const height = Math.max(1, Math.round(canvas.height / HALO_SCALE));
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    const texture = gl.getParameter(gl.TEXTURE_BINDING_2D) as WebGLTexture | null;
+    this.halo = { texture, buffer: gl.createFramebuffer(), width, height };
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.halo.buffer);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+    gl.bindTexture(gl.TEXTURE_2D, null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.uniform2f(this.at('uSize'), canvas.width, canvas.height);
   }
@@ -136,17 +100,22 @@ class GlPainter implements Painter {
   private link(): WebGLProgram {
     const { gl } = this;
     const program = gl.createProgram();
-    for (const [type, source] of [
-      [gl.VERTEX_SHADER, VERTEX],
-      [gl.FRAGMENT_SHADER, FRAGMENT],
-    ] as const) {
+    const shaders = (
+      [
+        [gl.VERTEX_SHADER, VERTEX],
+        [gl.FRAGMENT_SHADER, FRAGMENT],
+      ] as const
+    ).map(([type, source]) => {
       const shader = gl.createShader(type) as WebGLShader;
       gl.shaderSource(shader, source);
       gl.compileShader(shader);
       gl.attachShader(program, shader);
-    }
+      return shader;
+    });
     gl.linkProgram(program);
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program) ?? 'Sombreador');
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      throw new Error([gl.getProgramInfoLog(program), ...shaders.map((s) => gl.getShaderInfoLog(s))].filter(Boolean).join('\n') || 'Sombreador');
+    }
     return program;
   }
 
@@ -155,51 +124,123 @@ class GlPainter implements Painter {
     return this.uniforms.get(name) ?? null;
   }
 
-  setLook(grade: Grade, lut: Montage['lut']): void {
+  private one(name: string, v: number): void {
+    this.gl.uniform1f(this.at(name), v);
+  }
+
+  setLook({ grade, lut, effects, fit }: Look): void {
     const { gl } = this;
-    const one = (name: string, v: number) => gl.uniform1f(this.at(name), v);
-    one('uExposure', grade.exposure);
-    one('uContrast', grade.contrast);
-    one('uSaturation', grade.saturation);
-    one('uWarmth', grade.warmth);
-    one('uFade', grade.fade);
-    one('uVignette', grade.vignette);
-    one('uGrain', grade.grain);
+    const numbers: [string, number][] = [
+      ['uExposure', grade.exposure],
+      ['uContrast', grade.contrast],
+      ['uSaturation', grade.saturation],
+      ['uWarmth', grade.warmth],
+      ['uFade', grade.fade],
+      ['uLift', grade.lift],
+      ['uShine', grade.shine],
+      ['uDetail', grade.detail],
+      ['uKeep', grade.keep ?? -1],
+      ['uVignette', grade.vignette],
+      ['uGrain', grade.grain],
+      ['uLeak', effects.leak],
+      ['uFilm', effects.film],
+      ['uVhs', effects.vhs],
+      ['uPrism', effects.prism],
+      ['uAtmosAmount', effects.atmosphereAmount],
+      ['uBackBlur', fit === 'blur' ? 1 : 0],
+      ['uLutAmount', lut?.amount ?? 0],
+    ];
+    for (const [name, v] of numbers) this.one(name, v);
+    gl.uniform1i(this.at('uAtmos'), effects.atmosphere ? ATMOSPHERE_INDEX[effects.atmosphere] : 0);
     gl.uniform3fv(this.at('uShadows'), grade.shadows);
     gl.uniform3fv(this.at('uHighlights'), grade.highlights);
-    one('uLutAmount', lut?.amount ?? 0);
-    if (lut && lut.table !== this.lut?.table) {
+    if (lut && lut.table !== this.table) {
       const { size, data } = lut.table;
       gl.activeTexture(gl.TEXTURE3);
       gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA8, size, size, size, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
-      one('uLutSize', size);
+      this.one('uLutSize', size);
+      this.table = lut.table;
     }
-    this.lut = lut;
+    this.softens = fit === 'blur';
   }
 
-  private upload(unit: number, key: string, image: TexImageSource): void {
-    if (this.keys[unit] === key) return;
+  private upload(unit: number, key: string, image: TexImageSource, reduce: boolean): void {
     const { gl } = this;
-    this.keys[unit] = key;
     gl.activeTexture(gl.TEXTURE0 + unit);
-    // El texto llega con la transparencia ya multiplicada; las fotos y los vídeos son opacos.
-    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, unit === 2);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
+    if (this.keys[unit] !== key) {
+      this.keys[unit] = key;
+      this.reduced[unit] = false;
+      // El texto llega con la transparencia ya multiplicada; las fotos y los vídeos son opacos.
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, unit === 2);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    }
+    if (reduce && !this.reduced[unit]) {
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      this.reduced[unit] = true;
+    }
   }
 
-  draw({ main, rect, under, black, white, overlay, time }: Frame): void {
+  private place(prefix: '' | 'Under', { rect, inset, gain }: Layer): void {
     const { gl } = this;
-    if (main) this.upload(0, main.key, main.image);
-    if (under) this.upload(1, under.picture.key, under.picture.image);
-    if (overlay) this.upload(2, overlay.key, overlay.image);
-    gl.uniform4f(this.at('uRect'), rect.x, rect.y, rect.w, rect.h);
-    if (under) gl.uniform4f(this.at('uUnderRect'), under.rect.x, under.rect.y, under.rect.w, under.rect.h);
-    gl.uniform1f(this.at('uMix'), under?.mix ?? 0);
-    gl.uniform1f(this.at('uBlack'), main ? black : 1);
-    gl.uniform1f(this.at('uWhite'), white);
-    gl.uniform1f(this.at('uHasText'), overlay ? 1 : 0);
-    gl.uniform1f(this.at('uTime'), (time * 7.13) % 61);
+    const back = inset?.back ?? rect;
+    gl.uniform4f(this.at(prefix ? 'uUnderRect' : 'uRect'), rect.x, rect.y, rect.w, rect.h);
+    gl.uniform4f(this.at(prefix ? 'uUnderBack' : 'uBack'), back.x, back.y, back.w, back.h);
+    gl.uniform2f(this.at(prefix ? 'uUnderInset' : 'uInset'), inset?.w ?? 1, inset?.h ?? 1);
+    gl.uniform3fv(this.at(prefix ? 'uUnderGain' : 'uGain'), gain ?? [1, 1, 1]);
+  }
+
+  draw({ scene, main, under, overlay, time }: Frame): void {
+    const { gl } = this;
+    const { warp } = scene;
+    const reduce = warp.defocus > 0 || warp.glow > 0 || warp.smearX > 0 || warp.smearY > 0 || (this.softens && scene.layer.inset != null);
+    if (main) this.upload(0, main.key, main.image, reduce);
+    const both = scene.under && under;
+    if (both) this.upload(1, under.key, under.image, reduce || (this.softens && scene.under?.inset != null));
+    if (overlay) this.upload(2, overlay.key, overlay.image, false);
+    this.place('', scene.layer);
+    if (scene.under) this.place('Under', scene.under);
+    gl.uniform2f(this.at('uShift'), warp.x, warp.y);
+    gl.uniform2f(this.at('uSmear'), warp.smearX, warp.smearY);
+    // Giro y zoom alrededor del centro, sin deformar aunque el cuadro no sea cuadrado.
+    const aspect = this.canvas.width / this.canvas.height;
+    const cos = Math.cos(warp.turn) / warp.zoom;
+    const sin = Math.sin(warp.turn) / warp.zoom;
+    gl.uniform4f(this.at('uBend'), cos, -sin * aspect, sin / aspect, cos);
+    const numbers: [string, number][] = [
+      ['uMix', both && scene.under ? scene.under.mix : 0],
+      ['uSlide', both && scene.slide != null ? scene.slide : -1],
+      ['uDefocus', warp.defocus],
+      ['uGlitch', warp.glitch],
+      ['uLeakCut', warp.leak],
+      ['uGlow', warp.glow],
+      ['uMono', warp.mono],
+      ['uMirror', warp.mirror ? 1 : 0],
+      ['uBlack', main ? scene.black : 1],
+      ['uWhite', scene.white],
+      ['uHasText', overlay ? 1 : 0],
+      ['uTime', (time * 7.13) % 61],
+      ['uSeconds', time],
+    ];
+    for (const [name, v] of numbers) this.one(name, v);
+    if (warp.glow > 0) this.drawHalo();
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  private drawHalo(): void {
+    const { gl, halo, canvas } = this;
+    // Mientras se escribe en ella no puede estar también conectada para leer.
+    gl.activeTexture(gl.TEXTURE4);
+    gl.bindTexture(gl.TEXTURE_2D, null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, halo.buffer);
+    gl.viewport(0, 0, halo.width, halo.height);
+    this.one('uHaloPass', 1);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    this.one('uHaloPass', 0);
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.bindTexture(gl.TEXTURE_2D, halo.texture);
   }
 
   dispose(): void {
@@ -207,7 +248,7 @@ class GlPainter implements Painter {
   }
 }
 
-/** Sin tarjeta gráfica disponible: todo menos el color. */
+/** Sin tarjeta gráfica disponible: encuadre, encadenados y textos. Ni color ni efectos. */
 class FlatPainter implements Painter {
   readonly hasColor = false;
   readonly lost = false;
@@ -222,12 +263,14 @@ class FlatPainter implements Painter {
 
   setLook(): void {}
 
-  draw({ main, rect, under, black, white, overlay }: Frame): void {
+  draw({ scene, main, under, overlay }: Frame): void {
     const { ctx, canvas } = this;
     const { width, height } = canvas;
-    const paint = (p: Picture, r: Rect, alpha: number) => {
+    const paint = (p: Picture, { rect: r, inset }: Layer, alpha: number, x = 0) => {
+      const w = width * (inset?.w ?? 1);
+      const h = height * (inset?.h ?? 1);
       ctx.globalAlpha = alpha;
-      ctx.drawImage(p.image, r.x * p.width, r.y * p.height, r.w * p.width, r.h * p.height, 0, 0, width, height);
+      ctx.drawImage(p.image, r.x * p.width, r.y * p.height, r.w * p.width, r.h * p.height, x * width + (width - w) / 2, (height - h) / 2, w, h);
     };
     const wash = (fill: string, alpha: number) => {
       if (alpha <= 0) return;
@@ -235,11 +278,12 @@ class FlatPainter implements Painter {
       ctx.fillStyle = fill;
       ctx.fillRect(0, 0, width, height);
     };
-    if (main) paint(main, rect, 1);
-    else wash('#000', 1);
-    if (under) paint(under.picture, under.rect, under.mix);
-    wash('#fff', white);
-    wash('#000', black);
+    wash('#000', 1);
+    const slide = under && scene.slide != null ? scene.slide : null;
+    if (main) paint(main, scene.layer, 1, slide == null ? 0 : 1 - slide);
+    if (under && scene.under) paint(under, scene.under, scene.under.mix, slide == null ? 0 : -slide);
+    wash('#fff', scene.white);
+    wash('#000', scene.black);
     ctx.globalAlpha = 1;
     if (overlay) ctx.drawImage(overlay.image, 0, 0);
   }
@@ -272,3 +316,4 @@ export function canColor(): boolean {
   }
   return color;
 }
+

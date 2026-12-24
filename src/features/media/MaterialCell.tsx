@@ -12,7 +12,7 @@ import { Tap } from '@/ui/Tap';
 import { Text } from '@/ui/Text';
 import { radius, space } from '@/ui/theme';
 
-const SEEN: Record<SubjectKind, string> = { vehicle: 'vehículos', person: 'personas', animal: 'animales' };
+const SEEN: Record<SubjectKind, string> = { person: 'personas', animal: 'animales', food: 'comida o bebida', vehicle: 'vehículos', object: 'objetos' };
 
 /** Un archivo del proyecto. Al tocarlo se decide si es imprescindible, si sobra o si se quita. */
 export function MaterialCell({

@@ -75,9 +75,9 @@ export const useProjects = create<State>((set, get) => {
   };
 });
 
-/** Todo lo que un proyecto guarda en disco: material, exportaciones, música y LUT propias. */
+/** Todo lo que un proyecto guarda en disco: material, exportaciones, música, LUT e imágenes propias. */
 function projectRefs({ media, exports, settings }: Project): string[] {
-  return [...media.map((m) => m.ref), ...exports.map((e) => e.ref), settings.music?.ref, settings.color.lut?.ref].filter((ref) => ref != null);
+  return [...media.map((m) => m.ref), ...exports.map((e) => e.ref), settings.music?.ref, settings.color.lut?.ref, ...settings.overlays.map((o) => o.ref)].filter((ref) => ref != null);
 }
 
 /** Archivos importados en un proyecto que nunca se llegó a crear, o que dejaron de usarse. */

@@ -1,7 +1,9 @@
 import { AudioBufferSink, type Input } from 'mediabunny';
 
-import { detectBeat, MIN_CONFIDENCE } from '@/core/beat';
-import type { Shot } from '@/core/scene';
+import { detectBeat, findDrop, MIN_CONFIDENCE } from '@/core/beat';
+import { rampSpeed } from '@/core/ramp';
+import { sourceAt, type Shot } from '@/core/scene';
+import { ambience, sfx, type Stereo } from '@/core/sfx';
 import { DUCK_STEP } from '@/core/sound';
 import { clipOffsets } from '@/core/timeline';
 
@@ -52,15 +54,17 @@ export async function readMusic(uri: string): Promise<MusicInfo> {
   } catch {
     throw new EngineError('unreadable', 'Este navegador no puede leer ese archivo de sonido. Prueba con MP3 o M4A.');
   }
-  // Un minuto a 12 kHz basta para encontrar el pulso y tarda cuatro veces menos.
+  // A 12 kHz se distingue igual el pulso y se tarda cuatro veces menos.
   const factor = 4;
   const mono = toMono(buffer);
-  const length = Math.floor(Math.min(mono.length, 60 * SAMPLE_RATE) / factor);
+  const length = Math.floor(Math.min(mono.length, 240 * SAMPLE_RATE) / factor);
   const small = new Float32Array(length);
   for (let i = 0; i < length; i++) small[i] = (mono[i * factor] + mono[i * factor + 1] + mono[i * factor + 2] + mono[i * factor + 3]) / 4;
-  const beat = detectBeat(small, SAMPLE_RATE / factor);
+  const rate = SAMPLE_RATE / factor;
+  // Con un minuto basta para el pulso; para el momento fuerte hace falta la canción entera.
+  const beat = detectBeat(small.subarray(0, 60 * rate), rate);
   const clear = beat != null && beat.confidence >= MIN_CONFIDENCE;
-  return { duration: buffer.duration, bpm: clear ? beat.bpm : null, offset: clear ? beat.offset : 0 };
+  return { duration: buffer.duration, bpm: clear ? beat.bpm : null, offset: clear ? beat.offset : 0, drop: clear ? findDrop(small, rate, beat.bpm, beat.offset) : null };
 }
 
 type Point = [time: number, value: number];
@@ -81,13 +85,40 @@ function automate(param: AudioParam, points: Point[], from: number, to: number, 
   param.linearRampToValueAtTime(valueAt(points, to), to - shift);
 }
 
+function toBuffer(context: BaseAudioContext, sound: Stereo): AudioBuffer {
+  const buffer = context.createBuffer(2, sound[0].length, SAMPLE_RATE);
+  sound.forEach((channel, c) => buffer.getChannelData(c).set(channel));
+  return buffer;
+}
+
+interface Joined {
+  buffer: AudioBuffer;
+  /** Segundo del archivo en el que empieza. */
+  from: number;
+}
+
+/** Junta los trozos decodificados en uno solo. Con velocidad variable, sueltos dejarían huecos entre ellos. */
+async function join(context: BaseAudioContext, parts: AsyncIterable<{ buffer: AudioBuffer; timestamp: number }>, from: number, to: number): Promise<Joined | null> {
+  let out: AudioBuffer | null = null;
+  for await (const { buffer, timestamp } of parts) {
+    out ??= context.createBuffer(2, Math.ceil((to - from + 0.1) * buffer.sampleRate), buffer.sampleRate);
+    const at = Math.round((timestamp - from) * out.sampleRate);
+    for (let c = 0; c < 2; c++) {
+      const data = buffer.getChannelData(Math.min(c, buffer.numberOfChannels - 1)).subarray(Math.max(0, -at));
+      const room = out.length - Math.max(0, at);
+      if (room > 0) out.getChannelData(c).set(data.subarray(0, room), Math.max(0, at));
+    }
+  }
+  return out && { buffer: out, from };
+}
+
 /** Mezcla el sonido de un montaje por tramos: así un vídeo largo no ocupa toda la memoria. */
 export class Mixer {
   readonly warnings = new Set<string>();
   private readonly offsets: number[];
   private readonly total: number;
   private readonly inputs = new Map<string, Input>();
-  private readonly wholes = new Map<string, Promise<AudioBuffer | null>>();
+  private readonly wholes = new Map<string, Promise<Joined | null>>();
 
   constructor(private readonly montage: Montage) {
     this.offsets = clipOffsets(montage.shots);
@@ -104,6 +135,8 @@ export class Mixer {
     const context = new OfflineAudioContext(2, Math.max(1, Math.round(duration * SAMPLE_RATE)), SAMPLE_RATE);
     const to = from + duration;
     await this.addMusic(context, from, to);
+    this.addAmbience(context, from, to);
+    this.addCues(context, from, to);
     for (const [i, shot] of this.montage.shots.entries()) {
       const start = this.offsets[i];
       if (shot.kind === 'photo' || !shot.uri || shot.volume <= 0 || start >= to || start + shot.duration <= from) continue;
@@ -142,6 +175,38 @@ export class Mixer {
     node.start(0, (music.start + from) % length);
   }
 
+  private addAmbience(context: OfflineAudioContext, from: number, to: number): void {
+    const { ambience: bed } = this.montage;
+    if (!bed || from >= this.total) return;
+    const gain = context.createGain();
+    const fade = Math.min(1, this.total / 4);
+    automate(gain.gain, [[0, 0], [fade, bed.volume], [this.total - fade, bed.volume], [this.total, 0]], from, to, from);
+    gain.connect(context.destination);
+    const node = context.createBufferSource();
+    node.buffer = toBuffer(context, ambience(bed.id, SAMPLE_RATE));
+    node.loop = true;
+    node.connect(gain);
+    node.start(0, from % node.buffer.duration);
+  }
+
+  private addCues(context: OfflineAudioContext, from: number, to: number): void {
+    const { cues, cueLevel } = this.montage;
+    if (cueLevel <= 0) return;
+    for (const cue of cues) {
+      const { sound, hit } = sfx(cue.id, SAMPLE_RATE);
+      const start = cue.at - hit;
+      const seconds = sound[0].length / SAMPLE_RATE;
+      if (start >= to || start + seconds <= from) continue;
+      const gain = context.createGain();
+      gain.gain.value = cue.gain * cueLevel;
+      gain.connect(context.destination);
+      const node = context.createBufferSource();
+      node.buffer = toBuffer(context, sound);
+      node.connect(gain);
+      node.start(Math.max(0, start - from), Math.max(0, from - start));
+    }
+  }
+
   private async addShot(context: OfflineAudioContext, shot: Shot, offset: number, from: number, to: number): Promise<void> {
     const a = Math.max(0, from - offset);
     const b = Math.min(shot.duration, to - offset);
@@ -162,8 +227,8 @@ export class Mixer {
     );
     gain.connect(context.destination);
 
-    const first = shot.start + a * shot.speed;
-    const last = shot.start + b * shot.speed;
+    const first = sourceAt(shot, a);
+    const last = sourceAt(shot, b);
     const play = (buffer: AudioBuffer, timestamp: number) => {
       const node = context.createBufferSource();
       node.buffer = buffer;
@@ -177,12 +242,26 @@ export class Mixer {
 
     const track = await this.input(shot.uri).getPrimaryAudioTrack();
     if (!track) return;
+    if (shot.ramp) {
+      const whole = (await track.canDecode()) ? await join(context, new AudioBufferSink(track).buffers(first, last), first, last) : await this.whole(shot.uri);
+      if (!whole) return;
+      const node = context.createBufferSource();
+      node.buffer = whole.buffer;
+      // La velocidad cambia dentro del plano, y el sonido la sigue: grave al frenar, agudo al acelerar.
+      const steps = Math.max(2, Math.ceil((b - a) * 60));
+      const curve = Float32Array.from({ length: steps }, (_, i) => shot.speed * rampSpeed(shot.ramp, (a + ((b - a) * i) / (steps - 1)) / shot.duration));
+      node.playbackRate.setValueCurveAtTime(curve, offset + a - from, b - a);
+      node.connect(gain);
+      node.start(offset + a - from, Math.max(0, first - whole.from));
+      node.stop(offset + b - from);
+      return;
+    }
     if (await track.canDecode()) {
       for await (const { buffer, timestamp } of new AudioBufferSink(track).buffers(first, last)) play(buffer, timestamp);
       return;
     }
     const whole = await this.whole(shot.uri);
-    if (whole) play(whole, 0);
+    if (whole) play(whole.buffer, 0);
     else this.warnings.add('El sonido de algún clip usa un formato que este navegador no lee y ha quedado en silencio.');
   }
 
@@ -196,11 +275,11 @@ export class Mixer {
   }
 
   /** Safari anterior a la versión 26 no decodifica sonido por trozos, pero sí un archivo entero. */
-  private whole(uri: string): Promise<AudioBuffer | null> {
+  private whole(uri: string): Promise<Joined | null> {
     let loading = this.wholes.get(uri);
     if (!loading) {
       const blob = blobOf(uri);
-      loading = blob.size > MAX_WHOLE_FILE ? Promise.resolve(null) : decodeWhole(blob).catch(() => null);
+      loading = blob.size > MAX_WHOLE_FILE ? Promise.resolve(null) : decodeWhole(blob).then((buffer) => ({ buffer, from: 0 }), () => null);
       while (this.wholes.size >= 3) this.wholes.delete(this.wholes.keys().next().value as string);
       this.wholes.set(uri, loading);
     }

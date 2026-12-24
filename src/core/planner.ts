@@ -1,11 +1,13 @@
 import { commonScale, findCuts, lookDistance, percentile, scoreSamples, scoreWindow, subjectPresence } from './analysis';
 import { photoFraming, smartFraming } from './framing';
 import { createId } from './id';
-import { beatStep, beatTimes } from './music';
+import { beatStep, beatTimes, dropTime } from './music';
 import { aspectOf } from './output';
 import { spansWithoutSilence } from './sound';
+import { arcLengths, makeArc, portray, roleAt, tension, type Arc, type Portrait } from './story';
 import { STYLES, type StyleProfile } from './styles';
-import type { Clip, EditSettings, MediaItem } from './types';
+import { tasteBonus, tasteLength, type Taste } from './taste';
+import type { Clip, ClipNote, EditSettings, MediaItem, Trait } from './types';
 
 export const MIN_CLIP = 0.4;
 const PHOTO_SECONDS = 2.5;
@@ -28,6 +30,13 @@ interface Pick {
   score: number;
 }
 
+/** Todo el material seguido y entero, para montarlo a mano. */
+export function layOut(media: MediaItem[]): Clip[] {
+  return media
+    .filter((m) => m.use !== 'skip')
+    .map((m) => ({ id: createId('clip'), mediaId: m.id, start: 0, duration: m.kind === 'photo' ? PHOTO_SECONDS : Math.max(MIN_CLIP, m.duration) }));
+}
+
 /** Orden cronológico cuando se conoce la fecha; si no, se respeta el orden de importación. */
 export function orderMedia(media: MediaItem[]): MediaItem[] {
   if (media.some((m) => m.capturedAt == null)) return [...media];
@@ -35,9 +44,9 @@ export function orderMedia(media: MediaItem[]): MediaItem[] {
 }
 
 /** El estilo elegido con los retoques del usuario encima. */
-export function effectiveStyle(settings: EditSettings): StyleProfile {
+export function effectiveStyle(settings: EditSettings, taste?: Taste | null): StyleProfile {
   const style = STYLES[settings.style];
-  const tuned = { ...style, shotLength: style.shotLength == null ? null : Math.max(0.5, style.shotLength / settings.pace) };
+  const tuned = { ...style, shotLength: style.shotLength == null ? null : Math.max(0.5, (style.shotLength / settings.pace) * tasteLength(taste)) };
   switch (settings.priority) {
     case 'action':
       return { ...tuned, idealMotion: 1, weights: { motion: 0.85, sharpness: 0.15 } };
@@ -50,16 +59,16 @@ export function effectiveStyle(settings: EditSettings): StyleProfile {
   }
 }
 
-function prepare(media: MediaItem[], style: StyleProfile, settings: EditSettings): Source[] {
+function prepare(media: MediaItem[], style: StyleProfile, settings: EditSettings, taste?: Taste | null): Source[] {
   const scale = commonScale(media.flatMap((m) => m.samples ?? []));
   return media.map((m) => {
     const samples = m.samples ?? [];
     // Con un sujeto pedido, que aparezca pesa más que cualquier otra cosa.
     const bonus = settings.subject === 'any' ? 0.15 : 0.9;
     const scores = scoreSamples(samples, style, scale, settings.steady).map(
-      (s, i) => s + bonus * subjectPresence(m.sightings, samples[i].t, settings.subject),
+      (s, i) => s + bonus * subjectPresence(m.sightings, samples[i].t, settings.subject) + tasteBonus(taste, taste ? portray(m, samples[i].t, 0, scale).traits : []),
     );
-    const photo = 0.5 + bonus * subjectPresence(m.sightings, 0, settings.subject);
+    const photo = 0.5 + bonus * subjectPresence(m.sightings, 0, settings.subject) + tasteBonus(taste, taste ? portray(m, 0, 0, scale).traits : []);
     return { media: m, scores, cuts: findCuts(samples), quality: m.kind === 'photo' ? photo : scores.length ? percentile(scores, 0.85) : 0.5 };
   });
 }
@@ -79,30 +88,151 @@ function random(seed: number): () => number {
  * Convierte material y ajustes en una línea de tiempo.
  * Es determinista: con las mismas medidas y ajustes produce siempre el mismo montaje.
  */
-export function planMontage(media: MediaItem[], settings: EditSettings): Clip[] {
-  const style = effectiveStyle(settings);
+export function planMontage(media: MediaItem[], settings: EditSettings, taste: Taste | null = null): Clip[] {
+  const style = effectiveStyle(settings, taste);
   const usable = media.filter((m) => m.use !== 'skip' && (m.kind === 'photo' || m.duration >= MIN_CLIP));
   const ordered = settings.order === 'import' ? usable : orderMedia(usable);
   if (ordered.length === 0) return [];
 
   const whole = style.shotLength == null || settings.targetDuration == null;
+  const scale = commonScale(ordered.flatMap((m) => m.samples ?? []));
+  const portrait = (p: Pick) => portray(p.media, p.start, p.duration, scale);
   let picks: Pick[];
+  let arc: Arc | null = null;
   if (whole) {
     picks = wholeTakes(ordered, settings);
   } else {
     const rnd = settings.seed ? random(settings.seed) : null;
-    picks = bestMoments(prepare(ordered, style, settings), style, settings, rnd);
-    picks = arrange(picks, settings, style);
+    picks = bestMoments(prepare(ordered, style, settings, taste), style, settings, rnd);
+    const total = picks.reduce((sum, p) => sum + p.duration, 0);
+    if (settings.arc && picks.length > 3) arc = makeArc(total, dropTime(settings.music, total));
+    const lengths = arc ? arcLengths(picks.length, arc, style.rhythm, settings.seed) : null;
+    picks = settings.order === 'story' && picks.length > 3 ? tellStory(picks, portrait, lengths, arc ?? makeArc(total, null), style) : arrange(picks, settings, style);
+    if (lengths) picks = fitToTarget(reshape(picks, lengths), total);
     if (settings.music?.bpm && settings.beat !== 'off') picks = snapToBeat(picks, settings);
   }
 
+  const notes = whole ? null : takeNotes(picks, portrait, arc);
+  const ramped = notes && settings.ramps ? addRamps(picks, notes) : null;
   const output = aspectOf(settings.format);
   let photos = 0;
-  return picks.map((p) => {
-    const clip: Clip = { id: createId('clip'), mediaId: p.media.id, start: round(p.start), duration: round(p.duration) };
-    const smart = settings.reframe === 'smart' ? smartFraming(p.media, p.start, p.duration, output, settings.subject) : undefined;
+  return picks.map((p, i) => {
+    const ramp = ramped?.[i];
+    const clip: Clip = {
+      id: createId('clip'),
+      mediaId: p.media.id,
+      start: round(ramp?.start ?? p.start),
+      duration: round(p.duration),
+      ...(ramp ? { ramp: 'hit' as const, speed: ramp.speed } : null),
+      ...(notes ? { note: notes[i] } : null),
+    };
+    const smart = settings.fit === 'fill' && settings.reframe === 'smart' ? smartFraming(p.media, p.start, p.duration, output, settings.subject) : undefined;
     const framing = p.media.kind === 'photo' && settings.photoMotion ? photoFraming(smart, photos++) : smart;
     return framing ? { ...clip, framing } : clip;
+  });
+}
+
+function takeNotes(picks: Pick[], portrait: (p: Pick) => Portrait, arc: Arc | null): ClipNote[] {
+  let at = 0;
+  return picks.map((p, i) => {
+    const role = arc ? roleAt(arc, at, p.duration, i, picks.length) : i === 0 ? 'open' : i === picks.length - 1 ? 'close' : 'build';
+    at += p.duration;
+    return { role, traits: portrait(p).traits };
+  });
+}
+
+/** Rasgos de un clip que ya está en la línea de tiempo, para explicarlo después de cambiarlo. */
+export function traitsOf(clip: Clip, media: MediaItem[]): Trait[] {
+  const item = media.find((m) => m.id === clip.mediaId);
+  return item ? portray(item, clip.start, clip.duration * (clip.speed ?? 1), commonScale(media.flatMap((m) => m.samples ?? []))).traits : [];
+}
+
+/**
+ * Ordena por estructura: abre situando (o enganchando, según el estilo), sube la tensión, guarda lo
+ * más movido para el momento fuerte y cierra en calma. Entre dos planos seguidos busca cambiar de
+ * toma y de escala: un general junto a un detalle funciona mejor que dos generales.
+ */
+function tellStory(picks: Pick[], portrait: (p: Pick) => Portrait, lengths: number[] | null, arc: Arc, style: StyleProfile): Pick[] {
+  const known = picks.map((pick) => ({ pick, ...portrait(pick) }));
+  type Known = (typeof known)[number];
+  const byEnergy = [...known].sort((a, b) => a.energy - b.energy);
+  // La posición entre los demás reparte mejor que el valor: siempre hay un más tranquilo y un más movido.
+  const rank = new Map(byEnergy.map((k, i) => [k, i / (byEnergy.length - 1)]));
+  const top = Math.max(...known.map((k) => k.pick.score)) || 1;
+  const worth = (k: Known) => k.pick.score / top;
+  const wide = (k: Known) => (k.traits.includes('wide') ? 0.25 : 0);
+  const left = new Set(known);
+  const take = (cost: (k: Known) => number): Known => {
+    const best = [...left].reduce((a, b) => (cost(b) < cost(a) ? b : a));
+    left.delete(best);
+    return best;
+  };
+
+  const open = take((k) => (style.opensWithBest ? -worth(k) - 0.6 * rank.get(k)! : 0.7 * Math.abs(rank.get(k)! - 0.3) - 0.6 * worth(k) - wide(k)));
+  const close = take((k) => 0.8 * rank.get(k)! - 0.4 * worth(k) - wide(k) + (k.pick.media.id === open.pick.media.id ? 0.2 : 0));
+  const out = [open];
+  const span = arc.total / picks.length;
+  let at = lengths?.[0] ?? span;
+  while (left.size) {
+    const length = lengths?.[out.length] ?? span;
+    const goal = tension(arc, at + length / 2);
+    const before = out[out.length - 1];
+    out.push(
+      take((k) => {
+        const sameFile = k.pick.media.id === before.pick.media.id ? 0.45 : 0;
+        const sameScale = k.size != null && before.size != null && Math.abs(Math.sqrt(k.size) - Math.sqrt(before.size)) < 0.12 ? 0.16 : 0;
+        const alike = lookDistance(k.look, before.look) < 0.05 ? 0.25 : 0;
+        return Math.abs(rank.get(k)! - goal) - 0.2 * worth(k) + sameFile + sameScale + alike;
+      }),
+    );
+    at += length;
+  }
+  return [...out, close].map((k) => k.pick);
+}
+
+/** Hueco libre alrededor de un plano dentro de su archivo. */
+function freeSpan(pick: Pick, picks: Pick[]): { from: number; to: number } {
+  let from = 0;
+  let to = pick.media.duration;
+  for (const other of picks) {
+    if (other === pick || other.media.id !== pick.media.id) continue;
+    if (other.start >= pick.start) to = Math.min(to, other.start);
+    else from = Math.max(from, other.start + other.duration);
+  }
+  return { from, to };
+}
+
+/** Cambia la duración de cada plano sin perder su centro, que es lo que se eligió. */
+function reshape(picks: Pick[], lengths: number[]): Pick[] {
+  const out = picks.map((p) => ({ ...p }));
+  out.forEach((p, i) => {
+    if (p.media.kind === 'photo') {
+      p.duration = Math.max(1, Math.min(PHOTO_SECONDS * 2, lengths[i]));
+      return;
+    }
+    const { from, to } = freeSpan(p, out);
+    const middle = p.start + p.duration / 2;
+    p.duration = Math.min(Math.max(MIN_CLIP, lengths[i]), to - from);
+    p.start = Math.max(from, Math.min(to - p.duration, middle - p.duration / 2));
+  });
+  return out;
+}
+
+const RAMP_SPEED = 1.5;
+
+/** Frena en el centro los planos con más acción del momento fuerte. Como mucho, uno de cada tres. */
+function addRamps(picks: Pick[], notes: ClipNote[]): ({ start: number; speed: number } | null)[] {
+  let left = Math.max(1, Math.round(picks.length / 3));
+  let last = -2;
+  return picks.map((p, i) => {
+    const fits = p.media.kind === 'video' && p.duration >= 0.9 && notes[i].role === 'peak' && !notes[i].traits.includes('calm');
+    if (!fits || left === 0 || i - last < 2) return null;
+    const { from, to } = freeSpan(p, picks);
+    const speed = Math.min(RAMP_SPEED, (to - from) / p.duration);
+    const span = p.duration * speed;
+    left--;
+    last = i;
+    return { speed: round(speed), start: Math.max(from, Math.min(to - span, p.start + p.duration / 2 - span / 2)) };
   });
 }
 

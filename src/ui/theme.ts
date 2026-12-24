@@ -1,4 +1,4 @@
-/** Negro puro para que la imagen mande. El único color es el azul frío de un faro de xenón. */
+/** Negro puro para que la imagen mande. El único color de la interfaz es un azul frío; el resto lo ponen los vídeos. */
 export const color = {
   bg: '#000000',
   surface: '#111113',
@@ -22,6 +22,14 @@ export const font = {
   regular: 'Geist-Regular',
   medium: 'Geist-Medium',
   semibold: 'Geist-SemiBold',
+} as const;
+
+/** Tipografías para escribir sobre el vídeo. La interfaz no las usa. */
+export const titleFont = {
+  serif: 'InstrumentSerif-Regular',
+  poster: 'Anton-Regular',
+  hand: 'Caveat-Bold',
+  mono: 'SpaceMono-Regular',
 } as const;
 
 /** Ancho máximo del contenido cuando la app se abre en una ventana de ordenador. */

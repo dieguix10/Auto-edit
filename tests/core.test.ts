@@ -89,7 +89,7 @@ describe('planificador', () => {
   });
   it('reparte los planos cuando hay más archivos que huecos', () => {
     const media = Array.from({ length: 20 }, (_, i) => video(`v${i}`, 10));
-    const ids = planMontage(media, settings({ targetDuration: 15 })).map((c) => c.mediaId);
+    const ids = planMontage(media, settings({ targetDuration: 15, order: 'date' })).map((c) => c.mediaId);
     expect(ids[0]).toBe('v0');
     expect(ids.at(-1)).toBe('v19');
   });
