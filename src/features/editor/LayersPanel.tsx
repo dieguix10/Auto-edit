@@ -5,6 +5,7 @@ import { INK_OPTIONS, SHAPE_ORDER, SHAPES, TEXT_ANIM_ORDER, TEXT_ANIMS } from '@
 import { seconds } from '@/core/format';
 import type { OverlayItem, ShapeId } from '@/core/types';
 import { importFile } from '@/data/mediaStore';
+import { readPhoto } from '@/data/photo';
 import { openFile } from '@/data/openFile';
 import { errorMessage } from '@/engine/types';
 import { Button, IconButton } from '@/ui/Button';
@@ -61,7 +62,8 @@ export function LayersPanel({ items, selected, time, total, onSelect, set, drag,
     const picked = await openFile('image/*');
     if (!picked) return;
     try {
-      const { ref } = await importFile({ uri: '', name: picked.name, file: picked.file });
+      const file = (await readPhoto(picked.file))?.file ?? picked.file;
+      const { ref } = await importFile({ uri: '', name: picked.name, file });
       add('image', { ref, text: picked.name.replace(/\.[^.]+$/, '') });
     } catch (e) {
       setError(errorMessage(e));

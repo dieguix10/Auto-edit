@@ -36,6 +36,7 @@ import AudioLines from 'lucide-react-native/icons/audio-lines';
 import Aperture from 'lucide-react-native/icons/aperture';
 import Hand from 'lucide-react-native/icons/hand';
 import ImageIcon from 'lucide-react-native/icons/image';
+import Film from 'lucide-react-native/icons/film';
 import Images from 'lucide-react-native/icons/images';
 import Layers from 'lucide-react-native/icons/layers';
 import PenLine from 'lucide-react-native/icons/pen-line';
@@ -84,6 +85,7 @@ const icons = {
   hand: Hand,
   image: ImageIcon,
   photos: Images,
+  film: Film,
   layers: Layers,
   draw: PenLine,
   look: ScanEye,

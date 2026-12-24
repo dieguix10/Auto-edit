@@ -79,7 +79,7 @@ export async function runAutoEdit(input: Input): Promise<AutoEditResult> {
     status: 'done',
     progress: 1,
     detail: [
-      `${plural(available.length, 'archivo', 'archivos')}, ${clock(footage)} de vídeo`,
+      footage > 0 ? `${plural(available.length, 'archivo', 'archivos')}, ${clock(footage)} de vídeo` : plural(available.length, 'foto', 'fotos'),
       missing ? `${missing} no ${missing === 1 ? 'está disponible' : 'están disponibles'}` : null,
     ]
       .filter(Boolean)

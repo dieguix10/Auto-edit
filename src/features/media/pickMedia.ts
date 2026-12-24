@@ -1,32 +1,36 @@
 import type { ImagePickerAsset } from 'expo-image-picker';
 
 import { createId } from '@/core/id';
+import { exifDate } from '@/core/photo';
 import type { MediaItem } from '@/core/types';
 import { describeRejection, validateCandidate } from '@/core/validation';
 import { deleteFile, importFile, resolveUri } from '@/data/mediaStore';
+import { readPhoto } from '@/data/photo';
 import { engine } from '@/engine/engine';
 import { errorMessage } from '@/engine/types';
 
-import { openLibrary } from './openLibrary';
+import { openLibrary, type Wanted } from './openLibrary';
 
 export interface ImportReport {
   added: MediaItem[];
-  /** Una frase por archivo rechazado. */
+  /** Una frase por motivo de rechazo. */
   problems: string[];
+  rejected: number;
 }
 
 /** Abre el selector del sistema, valida cada archivo y lo copia al almacén de la app. */
 export async function pickMedia(
+  want: Wanted,
   existing: MediaItem[],
   onStart: (count: number) => void,
   onItem: (item: MediaItem) => void,
 ): Promise<ImportReport | null> {
-  const assets = await openLibrary();
+  const assets = await openLibrary(want);
   if (!assets) return null;
 
   onStart(assets.length);
   const added: MediaItem[] = [];
-  const problems: string[] = [];
+  const failed = new Map<string, string[]>();
   for (const [index, asset] of assets.entries()) {
     const name = asset.fileName ?? `Archivo ${index + 1}`;
     try {
@@ -34,32 +38,37 @@ export async function pickMedia(
       added.push(item);
       onItem(item);
     } catch (error) {
-      problems.push(`${name}: ${errorMessage(error)}`);
+      const reason = errorMessage(error);
+      failed.set(reason, [...(failed.get(reason) ?? []), name]);
     }
   }
-  return { added, problems };
+  const problems = [...failed].map(([reason, names]) => `${names.length > 2 ? `${names[0]} y ${names.length - 1} más` : names.join(' y ')}: ${reason}`);
+  return { added, problems, rejected: assets.length - added.length };
 }
 
 async function importAsset(asset: ImagePickerAsset, name: string, existing: MediaItem[]): Promise<MediaItem> {
   const kind = asset.type === 'video' ? 'video' : asset.type === 'image' || asset.type === 'livePhoto' ? 'photo' : null;
   const size = asset.fileSize ?? 0;
-  if (kind === 'photo' && !(asset.width > 0)) throw new Error('no se ha podido abrir la foto');
   const early = validateCandidate({ name, kind, size, duration: null }, existing);
   if (early || !kind) throw new Error(describeRejection(early ?? 'unsupported'));
 
-  const stored = await importFile({ uri: asset.uri, name, ...(asset.file ? { file: asset.file } : null) });
+  const photo = kind === 'photo' && asset.file ? await readPhoto(asset.file) : null;
+  if (kind === 'photo' && !photo && !(asset.width > 0)) throw new Error('no se ha podido abrir la foto');
+  const file = photo?.file ?? asset.file;
+  const stored = await importFile({ uri: asset.uri, name, ...(file ? { file } : null) });
   try {
     const item: MediaItem = {
       id: createId('m'),
       kind,
       ref: stored.ref,
       name,
-      width: asset.width,
-      height: asset.height,
+      width: photo?.width ?? asset.width,
+      height: photo?.height ?? asset.height,
       duration: kind === 'video' ? (asset.duration ?? 0) / 1000 : 0,
       size: stored.size || size,
+      ...(size && stored.size !== size ? { originalSize: size } : null),
       hasAudio: kind === 'photo' ? false : null,
-      capturedAt: exifDate(asset.exif) ?? asset.file?.lastModified ?? null,
+      capturedAt: photo?.takenAt ?? exifDate(asset.exif?.DateTimeOriginal ?? asset.exif?.DateTime) ?? asset.file?.lastModified ?? null,
       samples: null,
     };
     if (kind === 'video' && (engine.canAnalyze || !asset.duration)) {
@@ -86,13 +95,4 @@ async function importAsset(asset: ImagePickerAsset, name: string, existing: Medi
     await deleteFile(stored.ref);
     throw error;
   }
-}
-
-/** EXIF usa «2026:12:23 17:05:00», sin zona horaria. */
-function exifDate(exif: Record<string, unknown> | null | undefined): number | null {
-  const raw = exif?.DateTimeOriginal ?? exif?.DateTime;
-  const m = typeof raw === 'string' ? /^(\d{4}):(\d\d):(\d\d) (\d\d):(\d\d):(\d\d)/.exec(raw) : null;
-  if (!m) return null;
-  const [, y, mo, d, h, mi, s] = m.map(Number);
-  return new Date(y, mo - 1, d, h, mi, s).getTime();
 }

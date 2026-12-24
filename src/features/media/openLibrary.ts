@@ -2,10 +2,12 @@ import * as ImagePicker from 'expo-image-picker';
 
 import { LIMITS } from '@/core/validation';
 
+export type Wanted = 'all' | 'photos' | 'videos';
+
 /** Selector de Fotos del sistema. null si se cancela. */
-export async function openLibrary(): Promise<ImagePicker.ImagePickerAsset[] | null> {
+export async function openLibrary(want: Wanted): Promise<ImagePicker.ImagePickerAsset[] | null> {
   const result = await ImagePicker.launchImageLibraryAsync({
-    mediaTypes: ['videos', 'images'],
+    mediaTypes: want === 'photos' ? ['images'] : want === 'videos' ? ['videos'] : ['videos', 'images'],
     allowsMultipleSelection: true,
     orderedSelection: true,
     selectionLimit: LIMITS.files,

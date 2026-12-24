@@ -1,6 +1,6 @@
 {
   "name": "autocut-ai",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "main": "expo-router/entry",
   "dependencies": {
     "@expo-google-fonts/anton": "^0.4.2",

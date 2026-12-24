@@ -63,6 +63,8 @@ export interface MediaItem {
   /** Segundos. Las fotos valen 0: no tienen duración propia. */
   duration: number;
   size: number;
+  /** Lo que ocupaba el archivo elegido, si al importarlo se ha convertido. */
+  originalSize?: number;
   hasAudio: boolean | null;
   /** Milisegundos desde época, si el archivo lo indica. */
   capturedAt: number | null;

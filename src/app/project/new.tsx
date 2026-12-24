@@ -15,6 +15,7 @@ import { usePresets } from '@/data/presets';
 import { useProjects } from '@/data/projects';
 import { engine } from '@/engine/engine';
 import { MaterialCell } from '@/features/media/MaterialCell';
+import type { Wanted } from '@/features/media/openLibrary';
 import { pickMedia } from '@/features/media/pickMedia';
 import { useCover, type Coverable } from '@/features/media/useCover';
 import { errorMessage } from '@/engine/types';
@@ -30,6 +31,12 @@ import { Text } from '@/ui/Text';
 import { color, font, MAX_WIDTH, radius, space } from '@/ui/theme';
 
 const COLUMNS = 3;
+
+/** Algunos navegadores solo enseñan un tipo de archivo cuando se piden los dos: así siempre hay salida. */
+const ONLY = [
+  { want: 'photos', label: 'Solo fotos', icon: 'photos' },
+  { want: 'videos', label: 'Solo vídeos', icon: 'film' },
+] as const;
 
 export default function NewProject() {
   const params = useLocalSearchParams<{ template?: string; preset?: string; style?: string; start?: string }>();
@@ -53,7 +60,7 @@ export default function NewProject() {
     return engine.canCompose ? first : basicOnly(first);
   });
   const [importing, setImporting] = useState<{ total: number; done: number } | null>(null);
-  const [problems, setProblems] = useState<string[]>([]);
+  const [problems, setProblems] = useState<{ count: number; lines: string[] } | null>(null);
 
   const [today] = useState(() => dayMonth(Date.now()));
 
@@ -75,10 +82,12 @@ export default function NewProject() {
     };
   }, []);
 
-  const add = async () => {
-    setProblems([]);
+  const usual: Wanted = start?.id === 'photos' ? 'photos' : 'all';
+  const add = async (want: Wanted) => {
+    setProblems(null);
     try {
       const report = await pickMedia(
+        want,
         media,
         (total) => setImporting({ total, done: 0 }),
         (item) => {
@@ -86,9 +95,9 @@ export default function NewProject() {
           setImporting((s) => s && { ...s, done: s.done + 1 });
         },
       );
-      if (report) setProblems(report.problems);
+      if (report?.rejected) setProblems({ count: report.rejected, lines: report.problems });
     } catch (error) {
-      setProblems([errorMessage(error)]);
+      setProblems({ count: 1, lines: [errorMessage(error)] });
     } finally {
       setImporting(null);
     }
@@ -117,7 +126,7 @@ export default function NewProject() {
         aside={media.length > 0 ? `${plural(media.length, 'archivo', 'archivos')}${footage > 0 ? ` · ${clock(footage)}` : ''}` : undefined}
       >
         {media.length === 0 && !importing ? (
-          <Tap onPress={add} style={styles.empty} accessibilityLabel="Elegir vídeos y fotos">
+          <Tap onPress={() => void add(usual)} style={styles.empty} accessibilityLabel="Elegir vídeos y fotos">
             <View style={styles.plus}>
               <Icon name="plus" size={22} tint={color.onLight} />
             </View>
@@ -147,7 +156,7 @@ export default function NewProject() {
                 </Text>
               </View>
             ) : (
-              <Tap onPress={add} accessibilityLabel="Añadir más archivos" style={[styles.add, { width: cell, height: cell }]}>
+              <Tap onPress={() => void add(usual)} accessibilityLabel="Añadir más archivos" style={[styles.add, { width: cell, height: cell }]}>
                 <Icon name="plus" size={22} tint={color.dim} />
               </Tap>
             )}
@@ -158,9 +167,19 @@ export default function NewProject() {
             Toca un archivo para marcarlo como imprescindible o quitarlo.
           </Text>
         ) : null}
-        {problems.length > 0 ? (
-          <Notice kind="error" title={problems.length === 1 ? 'Un archivo no se ha añadido' : `${problems.length} archivos no se han añadido`}>
-            {problems.join('\n')}
+        {importing ? null : (
+          <View style={styles.only}>
+            {ONLY.map((o) => (
+              <Tap key={o.want} onPress={() => void add(o.want)} style={styles.onlyItem} accessibilityLabel={`Añadir ${o.label.toLowerCase()}`}>
+                <Icon name={o.icon} size={18} tint={color.dim} />
+                <Text variant="label">{o.label}</Text>
+              </Tap>
+            ))}
+          </View>
+        )}
+        {problems ? (
+          <Notice kind="error" title={problems.count === 1 ? 'Un archivo no se ha añadido' : `${problems.count} archivos no se han añadido`}>
+            {problems.lines.join('\n')}
           </Notice>
         ) : null}
       </Section>
@@ -221,6 +240,8 @@ const styles = StyleSheet.create({
   cover: { width: 84, height: 105, borderRadius: radius.m, backgroundColor: color.raised },
   empty: { height: 208, borderRadius: radius.l, backgroundColor: color.surface, alignItems: 'center', justifyContent: 'center', gap: space.l },
   plus: { width: 48, height: 48, borderRadius: radius.full, backgroundColor: color.text, alignItems: 'center', justifyContent: 'center' },
+  only: { flexDirection: 'row', gap: space.s },
+  onlyItem: { flex: 1, height: 46, borderRadius: radius.m, backgroundColor: color.surface, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.s },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s },
   add: { borderRadius: radius.s, backgroundColor: color.surface, alignItems: 'center', justifyContent: 'center', gap: space.s },
   input: { height: 50, borderRadius: radius.m, backgroundColor: color.surface, paddingHorizontal: space.l, color: color.text, fontFamily: font.regular, fontSize: 16 },

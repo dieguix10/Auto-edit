@@ -1,6 +1,6 @@
 import type { MediaItem } from './types';
 
-export const LIMITS = { files: 40, videoSeconds: 20 * 60 } as const;
+export const LIMITS = { files: 100, videoSeconds: 20 * 60 } as const;
 
 export type Rejection = 'unsupported' | 'empty' | 'too-long' | 'duplicate' | 'too-many';
 
@@ -12,14 +12,14 @@ export interface Candidate {
   duration: number | null;
 }
 
-export function validateCandidate(c: Candidate, existing: Pick<MediaItem, 'name' | 'size'>[]): Rejection | null {
+export function validateCandidate(c: Candidate, existing: Pick<MediaItem, 'name' | 'size' | 'originalSize'>[]): Rejection | null {
   if (existing.length >= LIMITS.files) return 'too-many';
   if (c.kind == null) return 'unsupported';
   if (c.kind === 'video' && c.duration != null) {
     if (!(c.duration > 0)) return 'empty';
     if (c.duration > LIMITS.videoSeconds) return 'too-long';
   }
-  if (c.size > 0 && existing.some((e) => e.name === c.name && e.size === c.size)) return 'duplicate';
+  if (c.size > 0 && existing.some((e) => e.name === c.name && (e.originalSize ?? e.size) === c.size)) return 'duplicate';
   return null;
 }
 
