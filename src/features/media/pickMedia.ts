@@ -99,7 +99,7 @@ async function importAsset(asset: ImagePickerAsset, name: string, existing: Medi
         return error as Error;
       });
       if (!(info instanceof Error)) {
-        note(`Vídeo: ${info.detail ?? info.codec}, ${info.duration.toFixed(1)} s, ${Math.round(size / 1e6)} MB, sonido ${info.hasAudio}, se lee ${info.playable}`);
+        note(`Vídeo: ${info.detail ?? info.codec}, ${info.duration.toFixed(1)} s, ${Math.round(size / 1e6)} MB, sonido ${info.hasAudio}, ${info.fps ?? '?'} fps, se lee ${info.playable}`);
         const long = validateCandidate({ name, kind, size: 0, duration: info.duration }, []);
         if (long) throw new Error(describeRejection(long));
       }
@@ -122,6 +122,7 @@ async function importAsset(asset: ImagePickerAsset, name: string, existing: Medi
       item.width = info.width;
       item.height = info.height;
       item.hasAudio = info.hasAudio;
+      if (info.fps) item.fps = info.fps;
       // Solo se anota si el archivo lo dice: que no lo diga no significa que no lo sea.
       if (info.log) Object.assign(item, { log: true, ...(info.logCast ? { logCast: info.logCast } : null) });
       item.capturedAt = info.capturedAt ?? item.capturedAt;

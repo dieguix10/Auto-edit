@@ -16,7 +16,7 @@ Decisiones que tomé donde el encargo dejaba margen:
 - **La IA reconoce; las reglas eligen.** Un modelo local dice si hay personas, animales, comida, vehículos u otros objetos y dónde están. Con eso se encuadra y se prioriza. Elegir tramos, cortar a ritmo y quitar pausas son mediciones y reglas, y la app lo dice.
 - **Sirve para todo tipo de contenido.** Hay diez estilos y veinte plantillas, y ninguno es el principal. Si el usuario no quiere elegir, la app propone un estilo por lo que hay en las tomas y dice en qué se ha basado.
 - **La web va por delante del iPhone.** Música, sonido, color, efectos, capas, títulos, transiciones nuevas, velocidad y reconocimiento funcionan hoy en el motor web. En el motor Swift están pendientes, y la app nativa los muestra así.
-- **Subtítulos automáticos y 4K** aparecen como pendientes y no se pueden activar.
+- **Subtítulos automáticos, voz en off y 4K** ya funcionan en la web. En la app nativa siguen pendientes y no se pueden activar. El 4K solo se ofrece si el dispositivo dice que puede codificarlo.
 - **La música es propia.** `tools/compose_music.py` sintetiza las doce pistas nota a nota, sin muestras de terceros. Los efectos de sonido y los ambientes se generan en el propio dispositivo (`core/sfx.ts`), y las ilustraciones salen de `tools/render_art.py`.
 
 ## 2. Arquitectura técnica
@@ -56,18 +56,26 @@ El motor sabe hacer cuatro cosas: `probe` (qué es este archivo), `analyze` (med
 ### Cómo se decide un montaje
 
 1. **Comprobar**: el archivo existe y se puede leer.
-2. **Mirar y escuchar**: hasta 3 fotogramas por segundo, reducidos a 48 × 27. De cada uno salen luz, contraste, color, movimiento, temblor, nitidez y composición. Una vez por segundo, el modelo busca personas, animales, comida, vehículos y objetos. Del sonido se mide el volumen, para encontrar pausas.
+2. **Mirar y escuchar**: hasta 3 fotogramas por segundo, reducidos a 48 × 27. De cada uno salen luz, contraste, color, movimiento, temblor, nitidez y composición. Una vez por segundo, el modelo busca personas, animales, comida, vehículos y objetos, y otro busca caras para encuadrarlas. Del sonido se mide el volumen, para encontrar pausas.
 3. **Elegir**: cada estilo define duración de plano, ritmo y qué valora más, y el usuario puede cambiarlo todo. Se puntúan ventanas, se descartan las que cruzan un corte y se penalizan las que repiten composición.
 4. **Dar estructura** (`core/story.ts`): apertura, desarrollo, momento fuerte y cierre. El momento fuerte cae donde rompe la música; ahí van los planos con más acción, y más cortos. Entre dos planos seguidos se busca cambiar de toma y de escala. Cada clip guarda su papel y sus motivos, y la app los enseña.
-5. **Montar**: se llevan los cortes al golpe o al compás de la música y se encuadra al sujeto principal, siempre el mismo dentro de cada plano.
+5. **Montar**: se llevan los cortes al golpe o al compás de la música y se encuadra al sujeto principal, por la cara si se ve, siempre el mismo dentro de cada plano.
 6. **Vestir**: transiciones según el momento, igualado de luz y tono entre tomas (`core/match.ts`), y barridos, subidas y golpes colocados sobre los cortes (`core/soundscape.ts`).
-7. **Aprender** (`core/taste.ts`): al exportar se compara lo propuesto con lo que quedó. Lo que se conserva suma y lo que se borra resta, con un tope pequeño. Se puede ver, apagar y borrar en Ajustes.
+7. **Escribir lo que se dice** (`core/speech.ts`, `core/captions.ts`), si se piden subtítulos: solo se escuchan las tomas usadas. Las palabras se guardan en cada archivo con su instante, así que siguen a los cortes, y borrar una frase corta el vídeo.
+8. **Aprender** (`core/taste.ts`): al exportar se compara lo propuesto con lo que quedó. Lo que se conserva suma y lo que se borra resta, con un tope pequeño. Se puede ver, apagar y borrar en Ajustes.
 
 Con las mismas medidas y la misma semilla sale siempre el mismo montaje, así que se puede probar sin vídeo. «Otra versión» solo cambia la semilla.
 
+### Cadencia y conversión
+
+- **Ningún fotograma perdido al convertir** (`core/cadence.ts`, `engine/web/replay.ts`). Cuando el navegador no sabe leer un vídeo se convierte reproduciéndolo, y un reproductor se salta imágenes en cuanto va justo. Cada imagen se compara con el índice del archivo: si falta alguna se vuelve atrás, más despacio, y en el peor caso se buscan una a una. Quedan al menos 30 por segundo si el original las tiene.
+- **Cámara lenta con imágenes de sobra.** El montaje automático solo frena un plano si en el punto más lento quedan 24 imágenes por segundo. A mano se puede, y el editor avisa.
+- **Exportar a la cadencia del original.** Si casi todo está grabado a 24 o 25, se propone eso en vez de 30, que repetiría imágenes.
+- **Vista previa.** De un vídeo a 60 se decodifica todo, pero solo se dibuja lo que se va a ver. Si aun así no llega, baja la resolución del lienzo, nunca la de la exportación.
+
 ### Datos y privacidad
 
-Los proyectos se guardan en el dispositivo y los originales no se modifican. No hay cuentas ni analítica. El modelo de reconocimiento, su motor y la música se sirven desde la propia web: no se llama a ningún otro servidor. Si una función futura necesitara la nube, sería opcional, apagada por defecto y con confirmación archivo por archivo.
+Los proyectos se guardan en el dispositivo y los originales no se modifican. No hay cuentas ni analítica. Los modelos de reconocimiento y de voz, sus motores y la música se sirven desde la propia web: no se llama a ningún otro servidor. El de voz ocupa 78 MB con su motor, se descarga la primera vez que se piden subtítulos y se puede borrar en Ajustes › Almacenamiento. Si una función futura necesitara la nube, sería opcional, apagada por defecto y con confirmación archivo por archivo.
 
 ## 3. Límites de desarrollar para iOS desde Windows
 
@@ -120,11 +128,11 @@ Un archivo terminado en `.web.ts` sustituye al del mismo nombre en el navegador.
 | --- | --- | --- |
 | **1. Hecha** | Unir, recortar, ordenar, elegir tramos, evitar cortes, fundidos, exportar a 720p y 1080p | Edición y reglas |
 | **2. Hecha en la web** | Música y cortes a ritmo, pausas, color, LUT y Apple Log, títulos, transiciones, velocidad, encuadre, reconocimiento de sujetos | Edición, reglas e IA local |
-| **3. Hecha en la web** | Estructura del montaje, motivos y aprendizaje, efectos, partículas, marcos, capas, diseño de sonido, ambientes, cambios de velocidad, igualado de tomas y un solo color | Edición y reglas |
+| **3. Hecha en la web** | Estructura del montaje, motivos y aprendizaje, efectos, partículas, marcos, capas, diseño de sonido, ambientes, cambios de velocidad, igualado de tomas, un solo color, voz en off y 4K | Edición y reglas |
+| **3a. Hecha en la web** | Subtítulos con reconocimiento de voz local, encuadre por la cara | IA local |
 | **3b. Siguiente** | Compilar el motor Swift, probarlo en un iPhone y corregir lo que aparezca | Validación |
-| **4** | Llevar las fases 2 y 3 al motor Swift (AVVideoComposition, Core Image, Vision) y 4K | Edición |
-| **5** | Subtítulos con reconocimiento de voz local | IA local |
-| **6** | Entender qué pasa en la escena, no solo qué aparece. Si necesita la nube: opcional, apagado y con permiso | IA |
+| **4** | Llevar las fases 2 y 3 al motor Swift (AVVideoComposition, Core Image, Vision, Speech), con 4K | Edición |
+| **5** | Entender qué pasa en la escena, no solo qué aparece. Si necesita la nube: opcional, apagado y con permiso | IA |
 
 La 3b va antes que la 4: todo lo demás se apoya en ese motor.
 
@@ -132,10 +140,11 @@ La 3b va antes que la 4: todo lo demás se apoya en ese motor.
 
 | Parte | Comprobado | Sin comprobar |
 | --- | --- | --- |
-| Reglas y flujos | 138 pruebas, tipos y lint | |
+| Reglas y flujos | 173 pruebas, tipos y lint | |
 | Efectos, transiciones, letras y colores | Dibujados uno a uno con el compositor real y revisados. Coste por fotograma medido sin tarjeta gráfica | Rendimiento y batería en un móvil real |
-| Versión web | Recorridos completos en Chromium para Linux a 320 y 390 px, 720p y 1080p, con vídeos sintéticos y fotos reales animadas. Fotos JPEG, PNG, WebP, AVIF y HEIC, giradas y de 48 megapíxeles. Vídeos H.264 hasta 4K y HEVC de 8 y 10 bits, HDR y girado, convertidos sin perder fotogramas. Tres grabaciones originales de iPhone y iPad con HDR y Dolby Vision, leídas en Chromium. Sincronía medida. Sin WebGL y sin decodificador de audio | Safari y iPhone reales, Chrome y Edge en Windows, vídeos reales, archivos largos |
+| Versión web | Recorridos completos en Chromium para Linux a 320 y 390 px, 720p y 1080p, con vídeos sintéticos y fotos reales animadas. Fotos JPEG, PNG, WebP, AVIF y HEIC, giradas y de 48 megapíxeles. Vídeos H.264 hasta 4K y HEVC de 8 y 10 bits, HDR y girado. Conversión a 60 fps con un codificador lento y con la reproducción bloqueada: sin huecos mayores de 33 ms y cada imagen en su instante. En WebKitGTK, una grabación de iPhone a 60 fps conserva sus 244 fotogramas. Exportación en 4K. Tres grabaciones originales de iPhone y iPad con HDR y Dolby Vision, leídas en Chromium. Sincronía medida. Sin WebGL y sin decodificador de audio | Safari y iPhone reales, Chrome y Edge en Windows, vídeos reales, archivos largos |
 | Apple Log | Curva contra una referencia publicada. Color exportado contra la misma LUT aplicada con ffmpeg, sin desvío. Importar, montar y exportar en Chromium y en WebKitGTK, con H.264 y HEVC de 10 bits. Mezcla y fundido con vídeo normal | Un original en Apple Log de un iPhone, ProRes y el color de Safari en iOS: el material de prueba son grabaciones HDR de iPhone pasadas a Log |
+| Subtítulos y voz en off | Frases sintéticas en español, limpias, con ruido y con música: entre un 5 y un 7 % de palabras mal. Tiempos, cortes por frase y mezcla con la música, medidos | Personas reales hablando, acentos, audio largo |
 | Música y efectos de sonido | Pulso, volumen, equilibrio de frecuencias, bucles y colocación, medidos | Escucharlos |
 | App de iOS | El paquete JavaScript y el proyecto nativo se generan | Abrirla en un iPhone o en Expo Go |
 | Motor Swift | Sintaxis, y tipos contra declaraciones escritas a mano | **Compilación con el SDK de Apple y ejecución** |

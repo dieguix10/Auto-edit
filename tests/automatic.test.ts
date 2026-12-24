@@ -208,7 +208,7 @@ describe('escena', () => {
     enter: 'black', in: 0, leave: 'black', out: 0, date: null, ...over,
   });
   const stage = (kind: Shot['enter'] = 'black', over: Partial<Stage> = {}): Stage => ({
-    aspect: 16 / 9, shots: [shot({ leave: kind }), shot({ start: 10, speed: 2, enter: kind, in: 0.5 })], fit: 'fill', effects: NO_EFFECTS, beat: null, title: null, overlays: [], ...over,
+    aspect: 16 / 9, shots: [shot({ leave: kind }), shot({ start: 10, speed: 2, enter: kind, in: 0.5 })], fit: 'fill', effects: NO_EFFECTS, beat: null, title: null, captions: null, overlays: [], ...over,
   });
   const offsets = [0, 4];
   it('encuentra el fotograma que toca, también acelerado', () => {
@@ -320,5 +320,14 @@ describe('ajustes', () => {
   it('las plantillas son válidas', () => {
     expect(new Set(TEMPLATES.map((t) => t.id)).size).toBe(TEMPLATES.length);
     for (const t of TEMPLATES) expect(planMontage([video('a', 60), video('b', 60)], t.settings).length).toBeGreaterThan(0);
+  });
+});
+
+describe('encuadre por la cara', () => {
+  const arm = { t: 1, kind: 'person' as const, score: 0.9, box: [0, 0.2, 0.9, 0.8] as [number, number, number, number] };
+  const media = (sightings: (typeof arm & { face?: [number, number] })[]) => ({ width: 1920, height: 1080, kind: 'video' as const, sightings });
+  it('manda la cara, no el centro del cuerpo', () => {
+    expect(smartFraming(media([{ ...arm, face: [0.72, 0.35] }]), 0, 3, 9 / 16, 'any')).toMatchObject({ x: 0.72 });
+    expect(smartFraming(media([arm]), 0, 3, 9 / 16, 'any')).toMatchObject({ x: 0.45 });
   });
 });

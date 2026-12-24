@@ -1,5 +1,6 @@
+import { CAPTION_LOOKS } from '@/core/captions';
 import { isColorChanged, LOOKS } from '@/core/color';
-import { LOG_LUTS } from '@/core/log';
+import { logName } from '@/core/log';
 import { AMBIENCES, AMOUNT_ORDER, AMOUNTS, ATMOSPHERES, FRAMES } from '@/core/effects';
 import { STYLES, TRANSITION_NAMES, transitionName } from '@/core/styles';
 import type { EditSettings } from '@/core/types';
@@ -10,13 +11,14 @@ export const describe = {
   transitions: ({ transition, transitions }: EditSettings) =>
     transitions === 'none' ? TRANSITION_NAMES.none : `${transitionName(transition)} · ${TRANSITION_NAMES[transitions].toLowerCase()}`,
   color: ({ color }: EditSettings) =>
-    (color.log && `Log ${LOG_LUTS[color.log.id].name}${color.look === 'natural' ? '' : ` · ${LOOKS[color.look].name}`}`) ??
+    (color.log && `Log ${logName(color.log)}${color.look === 'natural' ? '' : ` · ${LOOKS[color.look].name}`}`) ??
     color.lut?.name ??
     (color.look === 'natural' && isColorChanged(color) ? 'A tu gusto' : LOOKS[color.look].name),
   effects: ({ effects: e }: EditSettings) =>
     [e.frame && FRAMES[e.frame], e.atmosphere && ATMOSPHERES[e.atmosphere], ...AMOUNT_ORDER.filter((id) => e[id] > 0).map((id) => AMOUNTS[id].name)].filter(Boolean).join(' · ') || 'Ninguno',
   sound: ({ design: d }: EditSettings) =>
     [d.moves && 'Barridos', d.hits && 'golpes', d.rise && 'subida', d.ambience && AMBIENCES[d.ambience].toLowerCase()].filter(Boolean).join(' · ') || 'Ninguno',
+  captions: ({ captions }: EditSettings) => (captions ? CAPTION_LOOKS[captions.look].name : 'Ninguno'),
   title: ({ title }: EditSettings) => title?.text.trim() || 'Ninguno',
   search: ({ subject, priority }: EditSettings) =>
     [

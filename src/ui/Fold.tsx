@@ -3,6 +3,7 @@ import { Platform, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { Icon, type IconName } from './Icon';
+import { Inset } from './Strip';
 import { Tap } from './Tap';
 import { Text } from './Text';
 import { color, radius, space } from './theme';
@@ -46,7 +47,7 @@ export function Fold({
       </Tap>
       {open ? (
         <Animated.View entering={FadeIn.duration(180)} style={styles.body}>
-          {children}
+          <Inset value={space.l}>{children}</Inset>
         </Animated.View>
       ) : null}
     </View>

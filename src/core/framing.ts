@@ -37,7 +37,7 @@ export function frameRect(framing: Framing | null | undefined, source: number, o
   };
 }
 
-const centerOf = ({ box }: Sighting) => ({ x: box[0] + box[2] / 2, y: box[1] + box[3] / 2 });
+const centerOf = ({ box, face }: Sighting) => (face ? { x: face[0], y: face[1] } : { x: box[0] + box[2] / 2, y: box[1] + box[3] / 2 });
 
 /** Superficie común entre dos recuadros, de 0 (separados) a 1 (iguales). */
 function overlap(a: Sighting['box'], b: Sighting['box']): number {

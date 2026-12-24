@@ -32,5 +32,8 @@ export const titleFont = {
   mono: 'SpaceMono-Regular',
 } as const;
 
+/** Alto de la barra inferior. Es translúcida: el contenido pasa por debajo y necesita este hueco al final. */
+export const TAB_BAR = 84;
+
 /** Ancho máximo del contenido cuando la app se abre en una ventana de ordenador. */
 export const MAX_WIDTH = 460;

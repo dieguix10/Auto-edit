@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { DEFAULT_COLOR, isColorChanged, KEEP_HUES, LOOK_ORDER, LOOKS, parseCube } from '@/core/color';
@@ -40,18 +40,21 @@ export function ColorPanel({ settings, set, drag, begin, sample, media }: PanelP
   const inLog = logMedia(media);
   const videos = media.filter((m) => m.kind === 'video');
   const footage = sample.media?.kind === 'video' ? sample.media : videos[0];
+  const own = color.log?.own;
+  const logVariants = useMemo((): Variants => (own ? [['own', { color: { log: { id: 'own', amount: 1, own } } }], ...LOG_VARIANTS] : LOG_VARIANTS), [own]);
   const samples = useSamples(side === 'look' ? sample.media : undefined, sample.time, LOOK_VARIANTS, sample.log);
-  const logSamples = useSamples(side === 'log' ? footage : undefined, footage === sample.media ? sample.time : (footage?.duration ?? 0) / 2, LOG_VARIANTS);
+  const logSamples = useSamples(side === 'log' ? footage : undefined, footage === sample.media ? sample.time : (footage?.duration ?? 0) / 2, logVariants);
   const patch = (p: Partial<ColorSettings>) => ({ color: { ...color, ...p } });
 
-  const importLut = async () => {
+  const importLut = async (forLog: boolean) => {
     setError(null);
     const picked = await openFile();
     if (!picked) return;
     try {
       parseCube(await picked.file.text());
       const { ref } = await importFile({ uri: '', name: picked.name, file: picked.file });
-      set(patch({ lut: { ref, name: picked.name.replace(/\.cube$/i, '') }, amount: 1 }));
+      const own = { ref, name: picked.name.replace(/\.cube$/i, '') };
+      set(patch(forLog ? { log: { id: 'own', amount: 1, own }, look: 'natural' } : { lut: own, amount: 1 }));
     } catch (e) {
       setError(errorMessage(e));
     }
@@ -73,13 +76,13 @@ export function ColorPanel({ settings, set, drag, begin, sample, media }: PanelP
       ) : null}
       {side === 'log' ? (
         <>
-          <SampleStrip<LogLutId | 'none'>
+          <SampleStrip<LogLutId | 'own' | 'none'>
             label="LUT de Apple Log"
             value={color.log?.id ?? 'none'}
             samples={logSamples}
             // Las que ya traen un color propio sustituyen al aspecto: juntos no se parecerían a la muestra.
-            onChange={(id) => set(patch(id === 'none' ? { log: null } : { log: { id, amount: color.log?.amount ?? 1 }, ...(id === 'natural' ? null : { look: 'natural' }) }))}
-            options={[{ value: 'none', name: 'Ninguna' }, ...LOG_LUT_ORDER.map((value) => ({ value, name: LOG_LUTS[value].name }))]}
+            onChange={(id) => set(patch(id === 'none' ? { log: null } : { log: { ...color.log, id, amount: color.log?.amount ?? 1 }, ...(id === 'natural' ? null : { look: 'natural' }) }))}
+            options={[{ value: 'none', name: 'Ninguna' }, ...(own ? [{ value: 'own' as const, name: own.name }] : []), ...LOG_LUT_ORDER.map((value) => ({ value, name: LOG_LUTS[value].name }))]}
           />
           {color.log && color.log.id !== 'natural' ? (
             <Slider
@@ -97,8 +100,9 @@ export function ColorPanel({ settings, set, drag, begin, sample, media }: PanelP
               ? 'Solo para vídeos grabados en Apple Log, los que se ven grises y apagados. A un vídeo normal lo estropean.'
               : inLog.size < videos.length
                 ? `Se aplica a ${inLog.size} de ${videos.length} vídeos. En el editor, la pestaña Clip permite cambiarlo.`
-                : 'Exposición y Temperatura actúan antes de la LUT, donde todavía se conservan las luces y las sombras.'}
+                : 'Se aplica directamente sobre la imagen Log y la deja en color normal (Rec. 709). Exposición y Temperatura actúan antes, donde todavía se conservan las luces y las sombras.'}
           </Text>
+          <Button label={own ? 'Cambiar mi LUT de Log (.cube)' : 'Importar mi LUT de Log (.cube)'} icon="file" kind="secondary" onPress={() => void importLut(true)} />
         </>
       ) : (
         <>
@@ -124,20 +128,25 @@ export function ColorPanel({ settings, set, drag, begin, sample, media }: PanelP
       <Slider label="Nitidez" value={color.detail} min={0} max={1} onBegin={begin} onChange={(detail) => drag(patch({ detail }))} />
       <Slider label="Viñeta" value={color.vignette} min={0} max={1} onBegin={begin} onChange={(vignette) => drag(patch({ vignette }))} />
       <Slider label="Grano" value={color.grain} min={0} max={1} onBegin={begin} onChange={(grain) => drag(patch({ grain }))} />
-      {color.lut ? (
+      {side === 'log' ? null : color.lut ? (
         <View style={styles.lut}>
           <View style={{ flex: 1 }}>
             <Text variant="label" numberOfLines={1}>
               {color.lut.name}
             </Text>
             <Text variant="small" tone="faint">
-              LUT importada
+              LUT importada, sobre la imagen ya normal
             </Text>
           </View>
           <IconButton icon="close" size={18} label="Quitar la LUT" onPress={() => set(patch({ lut: null }))} />
         </View>
       ) : (
-        <Button label="Importar una LUT (.cube)" icon="file" kind="secondary" onPress={importLut} />
+        <View style={{ gap: space.s }}>
+          <Button label="Importar una LUT (.cube)" icon="file" kind="secondary" onPress={() => void importLut(false)} />
+          <Text variant="small" tone="faint">
+            Para LUT hechas para vídeo normal (Rec. 709). Las que son para Apple Log se importan en la pestaña «LUT Apple Log».
+          </Text>
+        </View>
       )}
       {error ? <Notice kind="error">{error}</Notice> : null}
       {isColorChanged(color) ? <Button label="Quitar todo el color" kind="plain" onPress={() => set({ color: { ...DEFAULT_COLOR, log: null } })} /> : null}

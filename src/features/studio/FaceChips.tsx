@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 
 import { TITLE_ORDER, TITLE_STYLES } from '@/core/effects';
 import type { TitleStyle } from '@/core/types';
 import { tick } from '@/ui/haptics';
+import { Strip } from '@/ui/Strip';
 import { Tap } from '@/ui/Tap';
 import { Text } from '@/ui/Text';
-import { color, font, radius, space, titleFont } from '@/ui/theme';
+import { color, font, radius, titleFont } from '@/ui/theme';
 import { loadTitleFonts } from '@/ui/titleFonts';
 
 const LETTER: Record<TitleStyle, { fontFamily: string; fontSize: number; textTransform?: 'uppercase'; letterSpacing?: number }> = {
@@ -33,7 +34,7 @@ export function FaceChips({ value, onChange }: { value: TitleStyle; onChange: (v
     };
   }, []);
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ gap: space.s }} accessibilityRole="radiogroup" accessibilityLabel="Estilo de letra">
+    <Strip role="radiogroup" label="Estilo de letra">
       {TITLE_ORDER.map((id) => {
         const active = id === value;
         return (
@@ -53,7 +54,7 @@ export function FaceChips({ value, onChange }: { value: TitleStyle; onChange: (v
           </Tap>
         );
       })}
-    </ScrollView>
+    </Strip>
   );
 }
 

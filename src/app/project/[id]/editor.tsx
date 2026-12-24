@@ -13,13 +13,18 @@ import { canSplit, clipOffsets, locate, moveClip, removeClip, splitAt, totalDura
 import type { Clip, OverlayItem, Project } from '@/core/types';
 import { useProject, useProjects } from '@/data/projects';
 import { engine } from '@/engine/engine';
+import { CaptionsPanel } from '@/features/editor/CaptionsPanel';
 import { ClipPanel } from '@/features/editor/ClipPanel';
+import { FrameSheet } from '@/features/editor/FrameSheet';
 import { LayersPanel } from '@/features/editor/LayersPanel';
 import { LayerStage } from '@/features/editor/LayerStage';
 import { EditorTabs, type EditorTab } from '@/features/editor/Tabs';
-import { Timeline, type TimelineHandle } from '@/features/editor/Timeline';
+import { Timeline, type TimelineHandle, type Track } from '@/features/editor/Timeline';
 import { TrimBar, type Edge } from '@/features/editor/TrimBar';
 import { useTimelineHistory } from '@/features/editor/useTimelineHistory';
+import { useTranscription } from '@/features/editor/useTranscription';
+import { useVoiceover } from '@/features/editor/useVoiceover';
+import { VoicePanel } from '@/features/editor/VoicePanel';
 import { MontagePlayer, type PlayerHandle } from '@/features/player/MontagePlayer';
 import { ColorPanel } from '@/features/studio/ColorPanel';
 import { EffectsPanel } from '@/features/studio/EffectsPanel';
@@ -31,6 +36,7 @@ import { Button, IconButton } from '@/ui/Button';
 import { Icon, type IconName } from '@/ui/Icon';
 import { NotFound } from '@/ui/NotFound';
 import { goBack } from '@/ui/Screen';
+import { Inset } from '@/ui/Strip';
 import { Tap } from '@/ui/Tap';
 import { Text } from '@/ui/Text';
 import { color, MAX_WIDTH, space } from '@/ui/theme';
@@ -58,9 +64,12 @@ function Editor({ project }: { project: Project }) {
   const [tab, setTab] = useState<EditorTab>('cut');
   const [layer, setLayer] = useState<string | null>(null);
   const history = useTimelineHistory(project);
+  const [frameAt, setFrameAt] = useState<number | null>(null);
+  const transcription = useTranscription(project);
   const { settings } = project;
 
   const now = Math.min(time, total);
+  const voiceover = useVoiceover(project, player, now, total, history.checkpoint);
   const under = clips[locate(clips, now)?.index ?? -1];
   // Sin selección explícita válida, manda el clip bajo el cabezal.
   const clip = clips.find((c) => c.id === selected) ?? under;
@@ -126,7 +135,7 @@ function Editor({ project }: { project: Project }) {
   };
 
   const inner = width - space.gutter * 2;
-  const onClips = tab === 'cut' || tab === 'clip';
+  const onClips = tab === 'cut' || tab === 'clip' || tab === 'voice';
   const panel = { settings, set: history.applySettings, drag: history.previewSettings, begin: history.checkpoint };
   const logSwitch =
     settings.color.log && media?.kind === 'video'
@@ -142,6 +151,11 @@ function Editor({ project }: { project: Project }) {
   });
   const aspect = aspectOf(settings.format);
   const frameWidth = Math.min(inner, stage * aspect);
+  const tracks: Track[] = [
+    { id: 'layers', spans: overlays.map((o) => itemSpan(o, total)) },
+    { id: 'voice', spans: settings.voice.map((v) => ({ from: v.start, to: v.start + v.duration })) },
+    { id: 'music', spans: settings.music ? [{ from: 0, to: total }] : [] },
+  ];
   const selectLayer = (item: OverlayItem | null) => {
     setLayer(item?.id ?? null);
     if (!item) return;
@@ -161,8 +175,9 @@ function Editor({ project }: { project: Project }) {
       <View style={styles.header}>
         <IconButton icon="back" label="Volver" onPress={goBack} />
         <IconButton icon="undo" label="Deshacer" disabled={!history.canUndo} onPress={history.undo} />
+        <IconButton icon="redo" label="Rehacer" disabled={!history.canRedo} onPress={history.redo} />
         <View style={{ flex: 1 }} />
-        <Button label="Rehacer auto" kind="plain" style={styles.compact} onPress={openAuto} />
+        <IconButton icon="look" label="Volver al montaje automático" onPress={openAuto} style={{ marginRight: space.xs }} />
         <Button label="Exportar" style={styles.compact} disabled={clips.length === 0} onPress={openExport} />
       </View>
 
@@ -221,6 +236,7 @@ function Editor({ project }: { project: Project }) {
           ref={strip}
           clips={clips}
           media={project.media}
+          tracks={tracks}
           width={width}
           selected={clip?.id ?? null}
           onSelect={(id, t) => {
@@ -265,6 +281,7 @@ function Editor({ project }: { project: Project }) {
             <Tool icon="duplicate" label="Duplicar" disabled={!clip} onPress={duplicate} />
             <Tool icon="moveLeft" label="Antes" disabled={index <= 0} onPress={() => move(-1)} />
             <Tool icon="moveRight" label="Después" disabled={index < 0 || index >= clips.length - 1} onPress={() => move(1)} />
+            {engine.still ? <Tool icon="camera" label="Foto" disabled={!clip} onPress={() => setFrameAt(now)} /> : null}
             <Tool icon="trash" label="Eliminar" disabled={!clip} onPress={remove} />
           </View>
         </>
@@ -276,40 +293,45 @@ function Editor({ project }: { project: Project }) {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          {tab === 'clip' && clip && media ? <ClipPanel key={clip.id} clip={clip} clips={clips} media={media} settings={settings} history={history} log={logSwitch} /> : null}
-          {tab === 'music' ? (
-            <>
-              <MusicPanel {...panel} onListen={pauseAll} />
-              {settings.music?.bpm ? (
-                <Button
-                  label="Ajustar los cortes a esta música"
-                  kind="secondary"
-                  onPress={() => history.apply((list) => alignToBeat(list, project.media, settings))}
-                />
-              ) : null}
-            </>
-          ) : null}
-          {tab === 'color' ? <ColorPanel {...panel} sample={sample} media={project.media} /> : null}
-          {tab === 'effects' ? <EffectsPanel {...panel} sample={sample} /> : null}
-          {tab === 'sound' ? <SoundPanel {...panel} onListen={pauseAll} /> : null}
-          {tab === 'layers' ? (
-            <LayersPanel
-              items={overlays}
-              selected={layer}
-              time={now}
-              total={total}
-              onSelect={selectLayer}
-              set={(next) => history.applySettings({ overlays: next })}
-              drag={(next) => history.previewSettings({ overlays: next })}
-              begin={history.checkpoint}
-            />
-          ) : null}
-          {tab === 'title' ? <TitlePanel {...panel} /> : null}
-          {tab === 'transitions' ? <TransitionPanel {...panel} kinds={engine.canCompose} /> : null}
+          <Inset value={space.gutter}>
+            {tab === 'clip' && clip && media ? <ClipPanel key={clip.id} clip={clip} clips={clips} media={media} settings={settings} history={history} log={logSwitch} /> : null}
+            {tab === 'music' ? (
+              <>
+                <MusicPanel {...panel} onListen={pauseAll} />
+                {settings.music?.bpm ? (
+                  <Button
+                    label="Ajustar los cortes a esta música"
+                    kind="secondary"
+                    onPress={() => history.apply((list) => alignToBeat(list, project.media, settings))}
+                  />
+                ) : null}
+              </>
+            ) : null}
+            {tab === 'color' ? <ColorPanel {...panel} sample={sample} media={project.media} /> : null}
+            {tab === 'effects' ? <EffectsPanel {...panel} sample={sample} /> : null}
+            {tab === 'sound' ? <SoundPanel {...panel} onListen={pauseAll} /> : null}
+            {tab === 'layers' ? (
+              <LayersPanel
+                items={overlays}
+                selected={layer}
+                time={now}
+                total={total}
+                onSelect={selectLayer}
+                set={(next) => history.applySettings({ overlays: next })}
+                drag={(next) => history.previewSettings({ overlays: next })}
+                begin={history.checkpoint}
+              />
+            ) : null}
+            {tab === 'title' ? <TitlePanel {...panel} /> : null}
+            {tab === 'transitions' ? <TransitionPanel {...panel} kinds={engine.canCompose} /> : null}
+            {tab === 'captions' ? <CaptionsPanel project={project} time={now} task={transcription} history={history} onSeek={goTo} /> : null}
+            {tab === 'voice' ? <VoicePanel settings={settings} time={now} voiceover={voiceover} set={history.applySettings} drag={history.previewSettings} begin={history.checkpoint} onSeek={goTo} /> : null}
+          </Inset>
         </ScrollView>
       )}
 
       <EditorTabs value={tab} onChange={openTab} studio={engine.canCompose} />
+      <FrameSheet project={project} time={frameAt} onClose={() => setFrameAt(null)} />
     </View>
   );
 }

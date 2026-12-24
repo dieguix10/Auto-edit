@@ -7,7 +7,7 @@ export type TransitionKind = 'black' | 'dissolve' | 'flash' | 'zoom' | 'whip' | 
 /** `mixed` reparte varias según lo fuerte que sea cada corte. */
 export type TransitionChoice = TransitionKind | 'mixed';
 export type Resolution = '720p' | '1080p' | '2160p';
-export type FrameRate = 24 | 30 | 60;
+export type FrameRate = 24 | 25 | 30 | 60;
 export type Quality = 'light' | 'normal' | 'high';
 
 /** Medidas de un fotograma muestreado. Todas van de 0 a 1, salvo `t` y `look`. */
@@ -50,6 +50,8 @@ export interface Sighting {
   score: number;
   /** Izquierda, arriba, ancho y alto, de 0 a 1. */
   box: [number, number, number, number];
+  /** Centro de la cara, si es una persona y se le ve. El del cuerpo no sirve: un brazo estirado lo desplaza. */
+  face?: [number, number];
 }
 
 export interface MediaItem {
@@ -73,14 +75,28 @@ export interface MediaItem {
   sound?: SoundProfile | null;
   /** null o ausente = no se ha pasado el reconocimiento. */
   sightings?: Sighting[] | null;
+  /** Lo que se dice, si se han pedido subtítulos. null = se ha escuchado y nadie habla. */
+  speech?: Speech | null;
   /** Versión del análisis con la que se midió. */
   analysis?: number;
   /** Grabado en Apple Log, según el archivo o el usuario. Sin valor, no se sabe. */
   log?: boolean;
   /** Qué hizo el navegador con sus colores al leerlo; posición en `LOG_CASTS`. Sin valor, nada. */
   logCast?: number;
+  /** Imágenes por segundo del archivo. Sin valor, no se sabe. */
+  fps?: number;
   /** Lo que ha decidido el usuario; sin valor, decide AutoCut. */
   use?: 'must' | 'skip';
+}
+
+/** Palabra reconocida, con su principio y su final en segundos del original. */
+export type SpokenWord = [text: string, from: number, to: number];
+export type SpeechLang = 'es' | 'en' | 'fr' | 'de';
+
+/** Lo que se dice en una toma. */
+export interface Speech {
+  lang: SpeechLang;
+  words: SpokenWord[];
 }
 
 /** Encuadre: centro de interés (0 a 1 sobre el original) y ampliación. Con destino, se mueve. */
@@ -209,9 +225,10 @@ export interface ColorSettings {
   match: number;
   /** Tono que se conserva, en grados, con el resto en blanco y negro. */
   keep: number | null;
+  /** Importada, para imagen ya normal (Rec. 709). Se aplica al final. */
   lut: { ref: string; name: string } | null;
   /** LUT de Apple Log. Va antes que todo lo demás. null = quitada; ausente = nadie ha decidido. */
-  log?: { id: LogLutId; amount: number } | null;
+  log?: { id: LogLutId | 'own'; amount: number; own?: { ref: string; name: string } } | null;
 }
 
 export type TitleStyle = 'clean' | 'cinema' | 'bold' | 'serif' | 'poster' | 'hand' | 'mono' | 'box' | 'outline' | 'neon';
@@ -225,6 +242,31 @@ export interface TitleSettings {
   seconds: number;
   anim?: TextAnim;
   color?: string;
+}
+
+/** `plain` texto limpio, `box` sobre fondo, `follow` resalta la palabra que suena, `word` de una en una. */
+export type CaptionLook = 'plain' | 'box' | 'follow' | 'word';
+
+/** Subtítulos sacados de lo que se dice. El texto vive en cada archivo, así que siguen a los cortes. */
+export interface CaptionSettings {
+  look: CaptionLook;
+  place: TitlePlace;
+  /** 1 = tamaño normal. */
+  size: number;
+  /** Color de la palabra que suena, o del texto si no se resalta ninguna. */
+  color: string;
+  upper: boolean;
+}
+
+/** Voz grabada encima del montaje. */
+export interface VoiceTake {
+  id: string;
+  ref: string;
+  /** Segundo del montaje en el que empieza. */
+  start: number;
+  duration: number;
+  volume: number;
+  size: number;
 }
 
 /** Partículas y luces que caen por encima de la imagen. */
@@ -316,6 +358,10 @@ export interface EditSettings {
   color: ColorSettings;
   effects: EffectSettings;
   title: TitleSettings | null;
+  /** null = sin subtítulos. */
+  captions: CaptionSettings | null;
+  /** Narración grabada con el micrófono. */
+  voice: VoiceTake[];
   overlays: OverlayItem[];
 }
 

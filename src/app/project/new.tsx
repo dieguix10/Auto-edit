@@ -14,6 +14,7 @@ import { usePreferences } from '@/data/preferences';
 import { usePresets } from '@/data/presets';
 import { useProjects } from '@/data/projects';
 import { engine } from '@/engine/engine';
+import { CopyNotice } from '@/features/media/CopyNotice';
 import { Adapting } from '@/features/media/Adapting';
 import { MaterialCell } from '@/features/media/MaterialCell';
 import { preparesVideos, type Wanted } from '@/features/media/openLibrary';
@@ -71,7 +72,7 @@ export default function NewProject() {
 
   const { width } = useWindowDimensions();
   const cell = (Math.min(width, MAX_WIDTH) - space.gutter * 2 - space.s * (COLUMNS - 1)) / COLUMNS;
-  const placeholder = `${template || start ? title : 'Montaje'} ${today}`;
+  const placeholder = `${start ? { auto: 'Montaje', manual: 'Montaje', talk: 'Vídeo hablado', photos: 'Fotos' }[start.id] : (template?.name ?? 'Montaje')} ${today}`;
   const footage = media.reduce((sum, m) => sum + m.duration, 0);
 
   // Si se sale sin crear el proyecto, las copias importadas sobran.
@@ -185,6 +186,7 @@ export default function NewProject() {
           </View>
         )}
         {adapting ? <Adapting {...adapting} /> : null}
+        <CopyNotice />
         {media.length > 0 ? (
           <Text variant="small" tone="faint">
             Toca un archivo para marcarlo como imprescindible o quitarlo.

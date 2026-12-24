@@ -263,12 +263,71 @@ export function logTable(id: LogLutId, amount = 1, { cast = 0, gain = NEUTRAL }:
   return table;
 }
 
+/** Color de una LUT en cualquier punto, entre los ocho más cercanos que trae. */
+function look({ size, data }: Lut, rgb: Rgb): Rgb {
+  const at = rgb.map((v) => clamp(v) * (size - 1));
+  const low = at.map((v) => Math.min(size - 2, Math.floor(v)));
+  const part = at.map((v, i) => v - low[i]);
+  const out: Rgb = [0, 0, 0];
+  for (let corner = 0; corner < 8; corner++) {
+    const [r, g, b] = [corner & 1, (corner >> 1) & 1, corner >> 2];
+    const weight = (r ? part[0] : 1 - part[0]) * (g ? part[1] : 1 - part[1]) * (b ? part[2] : 1 - part[2]);
+    const i = ((low[2] + b) * size * size + (low[1] + g) * size + low[0] + r) * 4;
+    for (let c = 0; c < 3; c++) out[c] += data[i + c] * weight;
+  }
+  return out;
+}
+
+const owned = new WeakMap<Lut, Map<string, Lut>>();
+
+/**
+ * La misma tabla para una LUT del usuario hecha para Apple Log. Recibe la imagen gris tal como la grabó la cámara;
+ * la exposición se cambia sobre la luz y se vuelve a Log antes de consultarla.
+ */
+export function ownTable(own: Lut, amount = 1, { cast = 0, gain = NEUTRAL }: { cast?: number; gain?: Rgb } = {}): Lut {
+  const strength = Math.round(clamp(amount) * 100) / 100;
+  const key = `${strength}:${cast}:${gain.map((g) => g.toFixed(3)).join()}`;
+  const made = owned.get(own) ?? new Map<string, Lut>();
+  owned.set(own, made);
+  let table = made.get(key);
+  if (!table) {
+    const from = strength < 1 ? logTable('natural', 1, { cast, gain }).data : null;
+    const lit = gain.some((g) => g !== 1);
+    const data = new Uint8Array(SIZE ** 3 * 4);
+    const step = 1 / (SIZE - 1);
+    let at = 0;
+    for (let b = 0; b < SIZE; b++) {
+      for (let g = 0; g < SIZE; g++) {
+        for (let r = 0; r < SIZE; r++) {
+          let log = uncast([r * step, g * step, b * step], cast);
+          if (lit) log = log.map((v, i) => encodeLog(decodeLog(v) * gain[i])) as Rgb;
+          for (const v of look(own, log)) {
+            data[at] = Math.round(from ? from[at] + (v - from[at]) * strength : v);
+            at++;
+          }
+          data[at++] = 255;
+        }
+      }
+    }
+    table = { size: SIZE, data };
+    made.set(key, table);
+    if (made.size > KEEP) made.delete(made.keys().next().value!);
+  }
+  return table;
+}
+
 /** Lo que necesita el compositor: una tabla por cada `logMark` que aparece en el montaje. */
-export function logStage(color: Pick<ColorSettings, 'log' | 'exposure' | 'warmth'>, marks: Iterable<number>): LogStage | null {
+export function logStage(
+  color: Pick<ColorSettings, 'log' | 'exposure' | 'warmth'>,
+  marks: Iterable<number>,
+  /** La LUT importada, ya leída. Si falta su archivo se usa «Natural», que al menos no deja la imagen gris. */
+  own: Lut | null = null,
+): LogStage | null {
   if (!color.log) return null;
   const { id, amount } = color.log;
   const { gain, exposure, warmth } = logGain(color);
-  const tables = Object.fromEntries([...new Set(marks)].filter((m) => m > 0).map((m) => [m, logTable(id, amount, { cast: m - 1, gain })]));
+  const tableFor = (cast: number) => (id !== 'own' ? logTable(id, amount, { cast, gain }) : own ? ownTable(own, amount, { cast, gain }) : logTable('natural', 1, { cast, gain }));
+  const tables = Object.fromEntries([...new Set(marks)].filter((m) => m > 0).map((m) => [m, tableFor(m - 1)]));
   return Object.keys(tables).length > 0 ? { tables, exposure, warmth } : null;
 }
 
@@ -302,6 +361,8 @@ export function logGain({ exposure, warmth }: Pick<ColorSettings, 'exposure' | '
 export function isAppleLog(space: { primaries?: string | null; transfer?: string | null } | null | undefined): boolean {
   return space?.primaries === 'bt2020' && space.transfer == null;
 }
+
+export const logName = ({ id, own }: NonNullable<ColorSettings['log']>): string => (id === 'own' ? (own?.name ?? LOG_LUTS.natural.name) : LOG_LUTS[id].name);
 
 /** Archivos a los que se aplica la LUT: los marcados como Log y, si no hay ninguno marcado, todos los vídeos. */
 export function logMedia(media: MediaItem[]): Set<string> {

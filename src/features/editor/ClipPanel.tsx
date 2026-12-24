@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
+import { fpsOf, SMOOTH, visibleFps } from '@/core/cadence';
 import { CLIP_EFFECT_ORDER, CLIP_EFFECTS, RAMP_ORDER, RAMPS, SOUND_ORDER, SOUNDS } from '@/core/effects';
 import { visibleShare } from '@/core/framing';
 import { aspectOf } from '@/core/output';
 import { alternateWindow } from '@/core/planner';
+import { SLOWEST } from '@/core/ramp';
 import { explain } from '@/core/story';
 import { TRANSITION_ORDER, TRANSITIONS } from '@/core/styles';
 import { patchClip, setSpeed, speedOf } from '@/core/timeline';
@@ -52,6 +54,8 @@ export function ClipPanel({ clip, clips, media, settings, history, log }: Props)
   const share = visibleShare(media.width / media.height || 1, aspectOf(settings.format));
   const zoom = Math.max(framing.zoom, framing.toZoom ?? 1);
   const motion: Motion = framing.toZoom == null ? 'none' : framing.toZoom > framing.zoom ? 'in' : 'out';
+
+  const slowest = speedOf(clip) === 1 && !clip.ramp ? Infinity : visibleFps(media, speedOf(clip) * (clip.ramp ? SLOWEST : 1));
 
   const patch = (p: Partial<Clip>) => history.apply((list) => patchClip(list, clip.id, p));
   const drag = (p: Partial<Clip>) => history.preview((list) => patchClip(list, clip.id, p));
@@ -102,6 +106,11 @@ export function ClipPanel({ clip, clips, media, settings, history, log }: Props)
               options={[{ value: NONE, label: 'Constante' }, ...RAMP_ORDER.map((value) => ({ value, label: RAMPS[value] }))]}
             />
           </Field>
+          {slowest < SMOOTH - 1 ? (
+            <Text variant="small" tone="dim">
+              Este vídeo tiene {Math.round(fpsOf(media))} imágenes por segundo y en {clip.ramp ? 'la parte más lenta' : 'cámara lenta'} se verán unas {Math.round(slowest)}: irá a saltos. Para frenar tanto, grábalo a 60 o a 120.
+            </Text>
+          ) : null}
           {media.hasAudio === false ? null : (
             <Slider label="Volumen del clip" value={clip.volume ?? 1} min={0} max={2} origin={1} onBegin={history.checkpoint} onChange={(volume) => drag({ volume })} />
           )}

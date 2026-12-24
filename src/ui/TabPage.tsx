@@ -3,7 +3,8 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Text } from './Text';
-import { color, MAX_WIDTH, space } from './theme';
+import { Inset } from './Strip';
+import { color, MAX_WIDTH, space, TAB_BAR } from './theme';
 
 /** Página de primer nivel, con título grande. */
 export function TabPage({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
@@ -18,13 +19,13 @@ export function TabPage({ title, action, children }: { title: string; action?: R
         <Text variant="display">{title}</Text>
         {action}
       </View>
-      {children}
+      <Inset value={space.gutter}>{children}</Inset>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: color.bg },
-  content: { width: '100%', maxWidth: MAX_WIDTH, alignSelf: 'center', paddingHorizontal: space.gutter, paddingBottom: space.xxl, gap: space.xl },
+  content: { width: '100%', maxWidth: MAX_WIDTH, alignSelf: 'center', paddingHorizontal: space.gutter, paddingBottom: TAB_BAR + space.xxl, gap: space.xl },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 },
 });

@@ -8,6 +8,7 @@ import { resolveUri, saveLabel, saveToDevice } from '@/data/mediaStore';
 import type { SaveResult } from '@/data/saveResult';
 import { useProject, useProjects } from '@/data/projects';
 import { errorMessage } from '@/engine/types';
+import { Backdrop } from '@/ui/Backdrop';
 import { Button, IconButton } from '@/ui/Button';
 import { ConfirmSheet } from '@/ui/ConfirmSheet';
 import { success } from '@/ui/haptics';
@@ -53,6 +54,7 @@ export default function Exported() {
   return (
     <Screen
       title={project.name}
+      backdrop={<Backdrop media={{ ref: record.ref, kind: 'video' }} time={record.duration / 3} />}
       action={<IconButton icon="trash" size={18} label="Eliminar este vídeo" onPress={() => setConfirming(true)} />}
       footer={
         <View style={styles.actions}>

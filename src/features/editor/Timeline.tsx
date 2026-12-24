@@ -13,6 +13,14 @@ const SCALE = 46;
 const HEIGHT = 60;
 const TILE = 58;
 
+/** Lo que suena o se ve además de los clips, en una línea fina debajo de ellos. */
+export interface Track {
+  id: 'layers' | 'voice' | 'music';
+  spans: { from: number; to: number }[];
+}
+const TINT: Record<Track['id'], string> = { layers: color.text, voice: color.beam, music: color.faint };
+const LANE = 5;
+
 export interface TimelineHandle {
   /** Coloca el cabezal sin avisar de vuelta. */
   follow: (time: number) => void;
@@ -21,6 +29,7 @@ export interface TimelineHandle {
 interface Props {
   clips: Clip[];
   media: MediaItem[];
+  tracks: Track[];
   width: number;
   selected: string | null;
   onSelect: (id: string, time: number) => void;
@@ -29,10 +38,11 @@ interface Props {
 }
 
 /** Cabezal fijo en el centro; lo que se mueve es la película. */
-export const Timeline = forwardRef<TimelineHandle, Props>(function Timeline({ clips, media, width, selected, onSelect, onScrub }, ref) {
+export const Timeline = forwardRef<TimelineHandle, Props>(function Timeline({ clips, media, tracks, width, selected, onSelect, onScrub }, ref) {
   const scroll = useRef<ScrollViewInstance>(null);
   const expected = useRef(0);
   const offsets = clipOffsets(clips);
+  const lanes = tracks.filter((t) => t.spans.length > 0);
 
   useImperativeHandle(ref, () => ({
     follow(time) {
@@ -49,7 +59,7 @@ export const Timeline = forwardRef<TimelineHandle, Props>(function Timeline({ cl
         showsHorizontalScrollIndicator={false}
         scrollEventThrottle={16}
         decelerationRate="fast"
-        contentContainerStyle={{ paddingHorizontal: width / 2 }}
+        contentContainerStyle={{ paddingHorizontal: width / 2, paddingTop: 8 }}
         onScroll={(e) => {
           const x = e.nativeEvent.contentOffset.x;
           // Los desplazamientos propios vuelven como evento; solo interesan los del dedo.
@@ -91,6 +101,15 @@ export const Timeline = forwardRef<TimelineHandle, Props>(function Timeline({ cl
             </Tap>
           );
         })}
+        {lanes.flatMap((lane, row) =>
+          lane.spans.map(({ from, to }, i) => (
+            <View
+              key={`${lane.id}${i}`}
+              pointerEvents="none"
+              style={{ position: 'absolute', left: width / 2 + from * SCALE + 1, top: HEIGHT + 13 + row * LANE, width: Math.max(3, (to - from) * SCALE - 2), height: 2.5, borderRadius: 2, backgroundColor: TINT[lane.id] }}
+            />
+          )),
+        )}
       </ScrollView>
       <View style={[styles.head, { left: width / 2 - 1 }]} pointerEvents="none" />
     </View>
@@ -98,11 +117,11 @@ export const Timeline = forwardRef<TimelineHandle, Props>(function Timeline({ cl
 });
 
 const styles = StyleSheet.create({
-  root: { height: HEIGHT + 20, justifyContent: 'center' },
+  root: { height: HEIGHT + 30 },
   film: { flex: 1, flexDirection: 'row', borderRadius: 7, overflow: 'hidden', backgroundColor: color.raised },
   tile: { flex: 1, height: '100%' },
   outline: { position: 'absolute', top: 0, bottom: 0, left: 1, right: 1, borderWidth: 2, borderRadius: 7 },
   badge: { position: 'absolute', left: 6, bottom: 5, backgroundColor: 'rgba(0,0,0,0.6)', borderRadius: 4, paddingHorizontal: space.xs },
   badgeText: { fontSize: 10, lineHeight: 15 },
-  head: { position: 'absolute', top: 0, bottom: 0, width: 2, borderRadius: 1, backgroundColor: color.text },
+  head: { position: 'absolute', top: 0, bottom: 2, width: 2, borderRadius: 1, backgroundColor: color.text },
 });

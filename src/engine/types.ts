@@ -2,7 +2,7 @@ import type { Grade, Lut } from '@/core/color';
 import type { LogStage } from '@/core/log';
 import type { Stage } from '@/core/scene';
 import type { Cue } from '@/core/soundscape';
-import type { AmbienceId, FrameRate, FrameSample, MediaItem, Sighting, SoundProfile } from '@/core/types';
+import type { AmbienceId, FrameRate, FrameSample, MediaItem, Sighting, SoundProfile, Speech, SpeechLang } from '@/core/types';
 
 /**
  * Contrato entre la app y el procesamiento de vídeo.
@@ -27,6 +27,29 @@ export interface VideoEngine {
   /** Duración y pulso de una canción importada. */
   readMusic(uri: string): Promise<MusicInfo>;
   render(job: RenderJob, options: TaskOptions): Promise<RenderOutput>;
+  /** Un solo fotograma del montaje, a tamaño completo. */
+  still?(job: Omit<RenderJob, 'fps' | 'bitrate'>, time: number): Promise<string>;
+  /** Si este dispositivo puede codificar vídeo de ese tamaño. */
+  canEncode?(width: number, height: number): Promise<boolean>;
+  /** Escribir lo que se dice. Sin esto, los subtítulos automáticos no se ofrecen. */
+  speech?: SpeechEngine;
+}
+
+export interface SpeechEngine {
+  /** Lo que ocupa el modelo, que se descarga la primera vez. */
+  readonly bytes: number;
+  /** true si el modelo ya está en el dispositivo. */
+  ready(): Promise<boolean>;
+  forget(): Promise<void>;
+  /** null si no se oye hablar. */
+  transcribe(uri: string, duration: number, options: SpeechOptions): Promise<Speech | null>;
+}
+
+export interface SpeechOptions extends TaskOptions {
+  /** Sin valor, lo detecta. */
+  lang?: SpeechLang;
+  /** De 0 a 1 mientras se prepara el modelo. */
+  onDownload?: (fraction: number) => void;
 }
 
 export interface Analysis {
@@ -62,6 +85,8 @@ export interface ProbeResult {
   log?: boolean;
   /** Qué hace este navegador con sus colores; ver `LOG_CASTS`. */
   logCast?: number;
+  /** Imágenes por segundo. */
+  fps?: number;
   /** Formato exacto, para poder diagnosticar un vídeo que no se abre. */
   detail?: string;
 }
@@ -78,6 +103,8 @@ export interface Montage extends Stage {
   cues: Cue[];
   cueLevel: number;
   ambience: { id: AmbienceId; volume: number } | null;
+  /** Narración grabada: lo demás baja mientras suena. */
+  voice: { uri: string; start: number; duration: number; volume: number }[];
   /** Direcciones de las imágenes propias que se usan como capa. */
   images: Record<string, string | null>;
 }

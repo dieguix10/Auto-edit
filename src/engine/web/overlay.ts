@@ -1,6 +1,7 @@
 import type { Scene } from '@/core/scene';
-import type { OverlayItem, ShapeId, TextAnim } from '@/core/types';
-import { CAPTION, FACES, LAYER_SCALE, type Face } from '@/ui/faces';
+import type { CaptionLine } from '@/core/captions';
+import type { CaptionSettings, OverlayItem, ShapeId, TextAnim } from '@/core/types';
+import { CAPTION, FACES, SPOKEN, LAYER_SCALE, type Face } from '@/ui/faces';
 import { font, titleFont } from '@/ui/theme';
 import { loadTitleFonts } from '@/ui/titleFonts';
 
@@ -81,7 +82,7 @@ export class Overlay {
   }
 
   /** null si no hay nada que dibujar. `key` cambia solo cuando cambia el dibujo. */
-  draw(scene: Scene, { title, overlays, effects, shots, beat }: Montage, time: number): { key: string; image: HTMLCanvasElement } | null {
+  draw(scene: Scene, { title, overlays, effects, shots, beat, captions }: Montage, time: number): { key: string; image: HTMLCanvasElement } | null {
     const frame = effects.frame;
     const blocks: Block[] = [];
     if (title && scene.title) {
@@ -100,23 +101,95 @@ export class Overlay {
       const alpha = item && step(clamp(left / OUT_SECONDS)) * item.opacity;
       return alpha > 0 ? [{ item, alpha, p: entrance(item.anim, age, item.text) }] : [];
     });
-    if (!frame && blocks.length === 0 && items.length === 0) return null;
+    // De la entrada de cada palabra solo importan los primeros instantes.
+    const spoken = scene.caption && captions ? { line: captions.lines[scene.caption.line], word: scene.caption.word, p: step(clamp(scene.caption.age / 0.16)), low: scene.text != null && !blocks.some((b) => b.at === 'top') } : null;
+    if (!frame && !spoken && blocks.length === 0 && items.length === 0) return null;
 
     const shot = shots[scene.layer.index];
     // El visor cuenta los segundos; los demás marcos no cambian.
     const stamp = frame === 'viewfinder' ? Math.floor(time * 2) / 2 : frame === 'date' ? (shot.date ?? 0) : 0;
-    const key = JSON.stringify([frame, stamp, blocks, items, beat == null]);
+    const key = JSON.stringify([frame, stamp, blocks, items, beat == null, spoken && [spoken, captions!.style]]);
     if (key !== this.key) {
       const { ctx, canvas } = this.surface;
       ctx.clearRect(0, 0, this.width, this.height);
       if (frame) drawFrame(ctx, frame, this.width, this.height, { time: stamp, date: shot.date });
       const area = frameSafe(frame, this.width, this.height);
       blocks.forEach((b) => this.write(b, area));
+      if (spoken) this.speak(spoken.line, spoken.word, spoken.p, captions!.style, area, spoken.low);
       items.forEach(({ item, alpha, p }) => this.place(item, alpha, p, area));
       this.key = key;
       return { key, image: canvas };
     }
     return { key, image: this.surface.canvas };
+  }
+
+  /** Una línea de subtítulos. Cada palabra se coloca por separado para poder resaltarla. */
+  private speak(line: CaptionLine, active: number, p: number, style: CaptionSettings, area: Area, low: boolean): void {
+    const { ctx } = this.surface;
+    const { look, color, upper, place } = style;
+    const face = look === 'word' ? SPOKEN.word : SPOKEN.line;
+    const short = Math.min(this.width, this.height);
+    let size = face.size * style.size * short;
+    const limit = area.w * 0.88;
+    const words = line.words.map((w) => (upper ? w.text.toLocaleUpperCase('es') : w.text));
+    ctx.save();
+    const setFont = () => (ctx.font = `${size}px "${face.family}"`);
+    setFont();
+    const widest = Math.max(...words.map((w) => ctx.measureText(w).width));
+    if (widest > limit) {
+      size *= limit / widest;
+      setFont();
+    }
+    const space = ctx.measureText(' ').width * 1.05;
+    const rows: { width: number; items: { text: string; x: number; width: number; index: number }[] }[] = [{ width: 0, items: [] }];
+    words.forEach((text, index) => {
+      const width = ctx.measureText(text).width;
+      let row = rows[rows.length - 1];
+      if (row.items.length && row.width + space + width > limit) rows.push((row = { width: 0, items: [] }));
+      const x = row.items.length ? row.width + space : 0;
+      row.items.push({ text, x, width, index });
+      row.width = x + width;
+    });
+    const leading = size * face.leading;
+    const tall = leading * rows.length;
+    const tallFrame = this.height > this.width * 1.4;
+    // En vertical, las redes tapan la parte de abajo con sus botones.
+    const at = place === 'top' ? 0.14 : place === 'center' ? 0.5 : low ? 0.72 : tallFrame ? 0.79 : 0.88;
+    const top = area.y + area.h * at - (place === 'top' ? 0 : place === 'center' ? tall / 2 : tall);
+    const middle = area.x + area.w / 2;
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    rows.forEach((row, r) => {
+      const left = middle - row.width / 2;
+      const y = top + leading * (r + 0.5);
+      if (look === 'box') {
+        ctx.fillStyle = 'rgba(0,0,0,0.72)';
+        ctx.beginPath();
+        ctx.roundRect(left - size * 0.45, y - leading / 2, row.width + size * 0.9, leading + 1, size * 0.3);
+        ctx.fill();
+      }
+      for (const { text, x, width, index } of row.items) {
+        const on = index === active;
+        const marked = look === 'word' || (look === 'follow' && on);
+        ctx.save();
+        ctx.translate(left + x + width / 2, y);
+        const grow = look === 'word' ? 0.72 + 0.28 * spring(p) : marked ? 1 + 0.06 * easeOut(p) : 1;
+        ctx.scale(grow, grow);
+        if (look !== 'box') {
+          // El borde oscuro es lo que permite leer sobre una imagen clara.
+          ctx.strokeStyle = 'rgba(0,0,0,0.62)';
+          ctx.lineWidth = size * (look === 'plain' ? 0.1 : 0.17);
+          ctx.shadowColor = 'rgba(0,0,0,0.4)';
+          ctx.shadowBlur = size * 0.25;
+          ctx.strokeText(text, -width / 2, 0);
+          ctx.shadowBlur = 0;
+        }
+        ctx.fillStyle = marked || look === 'plain' || look === 'box' ? (look === 'follow' && !on ? '#FFFFFF' : color) : '#FFFFFF';
+        ctx.fillText(text, -width / 2, 0);
+        ctx.restore();
+      }
+    });
+    ctx.restore();
   }
 
   private place(item: OverlayItem, alpha: number, p: number, area: Area): void {

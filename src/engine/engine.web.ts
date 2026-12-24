@@ -7,9 +7,10 @@ import { adapt } from './web/adapt';
 import { analyze } from './web/analyze';
 import { measureLogCast } from './web/logCast';
 import { canColor } from './web/painter';
-import { render } from './web/render';
+import { canEncode, render, still } from './web/render';
 import { readMusic } from './web/sound';
 import { open } from './web/source';
+import { forgetVoice, transcribe, VOICE_BYTES, voiceReady } from './web/speech';
 import { EngineError, type ProbeResult, type VideoEngine } from './types';
 
 const supported = typeof VideoEncoder !== 'undefined' && typeof VideoDecoder !== 'undefined';
@@ -54,6 +55,12 @@ async function reads(track: InputVideoTrack): Promise<boolean> {
   });
 }
 
+async function cadence(track: InputVideoTrack): Promise<{ fps?: number }> {
+  const stats = await track.computePacketStats(240, { metadataOnly: true }).catch(() => null);
+  const fps = stats?.averagePacketRate ?? 0;
+  return fps > 1 && fps < 1000 ? { fps: Math.round(fps * 100) / 100 } : {};
+}
+
 function probe(uri: string): Promise<ProbeResult> {
   return within(PATIENCE, inspect(uri), () => {
     throw new EngineError('unreadable', 'el móvil no termina de entregarlo. Si está en la nube, descárgalo antes en la galería');
@@ -78,6 +85,7 @@ async function inspect(uri: string): Promise<ProbeResult> {
       capturedAt: date && date.getFullYear() > 1990 ? date.getTime() : null,
       playable: supported ? await reads(track) : false,
       codec: await track.getCodec(),
+      ...(await cadence(track)),
       ...(log ? { log, logCast: supported ? await measureLogCast() : 0 } : null),
       detail: `${(await track.getCodecParameterString().catch(() => null)) ?? 'formato desconocido'}, ${width} × ${height}`,
     };
@@ -106,6 +114,7 @@ export const engine: VideoEngine = {
   },
   probe,
   ...(supported ? { adapt } : null),
+  ...(supported ? { still, canEncode, speech: { bytes: VOICE_BYTES, ready: voiceReady, forget: forgetVoice, transcribe } } : null),
   analyze,
   readMusic,
   render(job, options) {

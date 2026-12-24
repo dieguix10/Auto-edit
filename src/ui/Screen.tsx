@@ -1,9 +1,11 @@
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { IconButton } from './Button';
+import { Inset } from './Strip';
 import { Text } from './Text';
 import { color, MAX_WIDTH, space } from './theme';
 
@@ -15,6 +17,8 @@ interface Props {
   footer?: ReactNode;
   onBack?: () => void;
   scroll?: boolean;
+  /** Detrás de todo. */
+  backdrop?: ReactNode;
   children: ReactNode;
 }
 
@@ -24,10 +28,11 @@ export function goBack() {
 }
 
 /** Pantalla interior: cabecera compacta, contenido y pie opcional. */
-export function Screen({ title, action, footer, onBack = goBack, scroll = true, children }: Props) {
+export function Screen({ title, action, footer, onBack = goBack, scroll = true, backdrop, children }: Props) {
   const insets = useSafeAreaInsets();
   return (
-    <View style={[styles.root, { paddingTop: insets.top }]}>
+    <Animated.View entering={FadeIn.duration(200)} style={[styles.root, { paddingTop: insets.top }]}>
+      {backdrop}
       <View style={styles.header}>
         <IconButton icon="back" label="Volver" onPress={onBack} />
         <Text variant="heading" role="heading" numberOfLines={1} style={styles.title}>
@@ -42,13 +47,13 @@ export function Screen({ title, action, footer, onBack = goBack, scroll = true, 
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          {children}
+          <Inset value={space.gutter}>{children}</Inset>
         </ScrollView>
       ) : (
         <View style={styles.fill}>{children}</View>
       )}
       {footer ? <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, space.l) }]}>{footer}</View> : null}
-    </View>
+    </Animated.View>
   );
 }
 

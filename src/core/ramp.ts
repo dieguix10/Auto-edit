@@ -2,6 +2,8 @@ import type { Ramp } from './types';
 
 /** Cuánto se aparta la velocidad de la media: con 0,7 va de 0,3× a 1,7×. */
 const DEPTH = 0.7;
+/** Velocidad en el punto más lento de una rampa, respecto a la media. */
+export const SLOWEST = 1 - DEPTH;
 
 /**
  * Parte del original que ya ha pasado en un punto del clip, los dos de 0 a 1. Empieza en 0 y acaba

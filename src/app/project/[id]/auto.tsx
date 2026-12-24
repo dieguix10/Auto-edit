@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, TextInput, View } from 'react-native';
 
 import { feature } from '@/core/features';
 import { clock, plural } from '@/core/format';
@@ -11,6 +11,8 @@ import { usePresets } from '@/data/presets';
 import { useProject, useProjects } from '@/data/projects';
 import { engine } from '@/engine/engine';
 import { MaterialCell } from '@/features/media/MaterialCell';
+import { ProjectMenu } from '@/features/media/ProjectMenu';
+import { CaptionOption } from '@/features/studio/CaptionOption';
 import { ColorPanel } from '@/features/studio/ColorPanel';
 import { describe } from '@/features/studio/describe';
 import { EffectsPanel } from '@/features/studio/EffectsPanel';
@@ -20,7 +22,7 @@ import { SoundPanel } from '@/features/studio/SoundPanel';
 import { StylePicker } from '@/features/studio/StylePicker';
 import { TitlePanel } from '@/features/studio/TitlePanel';
 import { TransitionPanel } from '@/features/studio/TransitionPanel';
-import { Button } from '@/ui/Button';
+import { Button, IconButton } from '@/ui/Button';
 import { ConfirmSheet } from '@/ui/ConfirmSheet';
 import { Fold } from '@/ui/Fold';
 import { FormatPicker } from '@/ui/FormatPicker';
@@ -31,10 +33,11 @@ import { Screen } from '@/ui/Screen';
 import { Group, Pending, Row, Section } from '@/ui/Section';
 import { Segmented } from '@/ui/Segmented';
 import { Sheet } from '@/ui/Sheet';
+import { Strip } from '@/ui/Strip';
 import { Text } from '@/ui/Text';
 import { color, font, radius, space } from '@/ui/theme';
 
-type Panel = 'music' | 'sound' | 'transitions' | 'color' | 'effects' | 'title' | 'search' | 'rhythm';
+type Panel = 'captions' | 'music' | 'sound' | 'transitions' | 'color' | 'effects' | 'title' | 'search' | 'rhythm';
 
 export default function AutoEditor() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -43,6 +46,7 @@ export default function AutoEditor() {
   const [confirming, setConfirming] = useState(false);
   const [open, setOpen] = useState<Panel | null>(null);
   const [saving, setSaving] = useState(false);
+  const [menu, setMenu] = useState(false);
   if (!project) return <NotFound />;
 
   const { settings, media } = project;
@@ -60,6 +64,7 @@ export default function AutoEditor() {
   return (
     <Screen
       title={project.name}
+      action={<IconButton icon="more" label="Más opciones del proyecto" onPress={() => setMenu(true)} />}
       footer={<Button label={project.timeline ? 'Volver a montar' : 'Crear montaje'} onPress={() => (project.timeline ? setConfirming(true) : start())} />}
     >
       <Section title="Estilo">
@@ -114,6 +119,11 @@ export default function AutoEditor() {
               </Fold>
             </>
           ) : null}
+          {engine.speech ? (
+            <Fold icon="subtitles" title="Subtítulos" {...fold('captions')}>
+              <CaptionOption {...panel} />
+            </Fold>
+          ) : null}
           <Fold icon="star" title="Qué buscar" {...fold('search')}>
             <SearchPanel {...panel} />
           </Fold>
@@ -125,23 +135,26 @@ export default function AutoEditor() {
       </Section>
 
       <Section title="Material" aside={`${plural(media.length, 'archivo', 'archivos')} · ${clock(footage)}`}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.s }}>
+        <Strip>
           {media.map((m) => (
             <MaterialCell key={m.id} media={m} size={84} onChange={(use) => setUse(m, use)} />
           ))}
-        </ScrollView>
+        </Strip>
         <Text variant="small" tone="faint">
           Toca un archivo para marcarlo como imprescindible o dejarlo fuera.
         </Text>
       </Section>
 
-      <Group>
-        {engine.canCompose ? null : <Row title={feature('music').name} detail="Todavía no está en el motor del iPhone." dimmed right={<Pending />} />}
-        <Row title={feature('subtitles').name} detail={feature('subtitles').detail} dimmed right={<Pending />} last />
-      </Group>
+      {engine.canCompose ? null : (
+        <Group>
+          <Row title={feature('music').name} detail="Todavía no está en el motor del iPhone." dimmed right={<Pending />} />
+          <Row title={feature('subtitles').name} detail="Todavía no está en el motor del iPhone." dimmed right={<Pending />} last />
+        </Group>
+      )}
 
       {engine.limitation ? <Notice>{engine.limitation}</Notice> : null}
 
+      {menu ? <ProjectMenu project={project} onClose={() => setMenu(false)} onRemoved={() => router.dismissTo('/')} /> : null}
       <SaveSheet visible={saving} settings={settings} onClose={() => setSaving(false)} />
       <ConfirmSheet
         visible={confirming}

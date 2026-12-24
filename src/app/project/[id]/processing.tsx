@@ -17,6 +17,9 @@ import { EngineError, errorMessage } from '@/engine/types';
 import { MontagePlayer, type PlayerHandle } from '@/features/player/MontagePlayer';
 import { StoryStrip } from '@/features/studio/StoryStrip';
 import { initialStages, runAutoEdit, type Stage } from '@/pipeline/autoEdit';
+import { CopyNotice } from '@/features/media/CopyNotice';
+import { projectCover } from '@/features/media/ProjectCard';
+import { Backdrop } from '@/ui/Backdrop';
 import { Button, IconButton } from '@/ui/Button';
 import { success } from '@/ui/haptics';
 import { Icon } from '@/ui/Icon';
@@ -26,6 +29,7 @@ import { Notice } from '@/ui/Notice';
 import { Progress } from '@/ui/Progress';
 import { Section } from '@/ui/Section';
 import { SignalStrip } from '@/ui/SignalStrip';
+import { Inset } from '@/ui/Strip';
 import { Text } from '@/ui/Text';
 import { color, MAX_WIDTH, radius, space } from '@/ui/theme';
 import { useStayAwake } from '@/ui/useStayAwake';
@@ -44,7 +48,8 @@ function Run({ project }: { project: Project }) {
   const width = Math.min(windowWidth, MAX_WIDTH) - space.gutter * 2;
   const update = useProjects((s) => s.update);
 
-  const [stages, setStages] = useState<Stage[]>(initialStages);
+  const listens = project.settings.captions != null && engine.speech != null;
+  const [stages, setStages] = useState<Stage[]>(() => initialStages(listens));
   const [current, setCurrent] = useState<MediaItem | undefined>(project.media[0]);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
@@ -78,7 +83,7 @@ function Run({ project }: { project: Project }) {
 
   const retry = () => {
     setError(null);
-    setStages(initialStages());
+    setStages(initialStages(listens));
     setAttempt((n) => n + 1);
   };
 
@@ -89,36 +94,40 @@ function Run({ project }: { project: Project }) {
     if (timeline.length > 0) update(project.id, { settings, timeline, proposal: timeline });
   };
 
+  const cover = done ? projectCover(project) : { media: current, time: current ? current.duration / 2 : 0 };
   const leave = () => (router.canGoBack() ? router.back() : router.replace(`/project/${project.id}/auto`));
 
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
+      <Backdrop media={cover.media} time={cover.time} />
       <View style={styles.header}>
         <IconButton icon="close" label={done ? 'Cerrar' : 'Cancelar'} onPress={done ? () => router.dismissTo('/') : leave} />
       </View>
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        {done ? (
-          <Result project={project} width={width} onAnother={another} />
-        ) : (
-          <>
-            <MediaThumb media={current} time={current ? current.duration / 2 : 0} style={{ width, height: width * 0.6, borderRadius: radius.l, opacity: error ? 0.4 : 1 }} />
-            <Text variant="display">{error ? 'No se ha podido montar' : 'Montando'}</Text>
-          </>
-        )}
-        {error ? <Notice kind="error">{error}</Notice> : null}
-        <Section title={done ? 'Cómo se ha hecho' : 'Etapas'}>
-          <View style={{ gap: space.l }}>
-            {stages.map((s) => (
-              <StageRow key={s.id} stage={s} />
-            ))}
-          </View>
-        </Section>
-        {done ? (
-          <>
-            <StoryStrip project={project} />
-            <Selection project={project} width={width} />
-          </>
-        ) : null}
+        <Inset value={space.gutter}>
+          {done ? (
+            <Result project={project} width={width} onAnother={another} />
+          ) : (
+            <>
+              <MediaThumb media={current} time={current ? current.duration / 2 : 0} style={{ width, height: width * 0.6, borderRadius: radius.l, opacity: error ? 0.4 : 1 }} />
+              <Text variant="display">{error ? 'No se ha podido montar' : 'Montando'}</Text>
+            </>
+          )}
+          {error ? <Notice kind="error">{error}</Notice> : null}
+          <Section title={done ? 'Cómo se ha hecho' : 'Etapas'}>
+            <View style={{ gap: space.l }}>
+              {stages.map((s) => (
+                <StageRow key={s.id} stage={s} />
+              ))}
+            </View>
+          </Section>
+          {done ? (
+            <>
+              <StoryStrip project={project} />
+              <Selection project={project} width={width} />
+            </>
+          ) : null}
+        </Inset>
       </ScrollView>
       <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, space.l) }]}>
         {done ? (
@@ -203,16 +212,17 @@ function Result({ project, width, onAnother }: { project: Project; width: number
           )}
         </Pressable>
       </View>
-      <View style={styles.summary}>
-        <View style={{ flex: 1, gap: 4 }}>
+      <CopyNotice />
+      <View style={{ gap: space.xs }}>
+        <View style={styles.summary}>
           <Text variant="display">{clock(total)}</Text>
-          <Text tone="dim">
-            {[STYLES[project.settings.style].name, plural(timeline.length, 'plano', 'planos'), project.settings.music?.name].filter(Boolean).join(' · ')}
-          </Text>
+          {STYLES[project.settings.style].shotLength != null && project.settings.targetDuration != null ? (
+            <Button label="Otra versión" icon="shuffle" kind="secondary" onPress={onAnother} style={styles.another} />
+          ) : null}
         </View>
-        {STYLES[project.settings.style].shotLength != null && project.settings.targetDuration != null ? (
-          <Button label="Otra versión" icon="shuffle" kind="secondary" onPress={onAnother} style={styles.another} />
-        ) : null}
+        <Text tone="dim">
+          {[STYLES[project.settings.style].name, plural(timeline.length, 'plano', 'planos'), project.settings.music?.name].filter(Boolean).join(' · ')}
+        </Text>
       </View>
     </Animated.View>
   );
@@ -254,7 +264,7 @@ const styles = StyleSheet.create({
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: color.pressed },
   play: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
   playButton: { width: 60, height: 60, paddingLeft: 3, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(10,10,11,0.7)' },
-  summary: { flexDirection: 'row', alignItems: 'center', gap: space.m },
+  summary: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.m },
   another: { height: 40, paddingHorizontal: 15 },
   signal: { flexDirection: 'row', gap: space.m, alignItems: 'flex-end' },
   signalThumb: { width: 56, height: 40, borderRadius: 6 },

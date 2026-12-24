@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isColorChanged, DEFAULT_COLOR } from '../src/core/color';
-import { decodeLog, developer, encodeLog, isAppleLog, LOG_LUT_ORDER, LOG_LUTS, logGain, logMedia, logStage, logTable, LOG_CASTS, setLogMedia, uncast, type Rgb } from '../src/core/log';
+import { decodeLog, developer, encodeLog, isAppleLog, LOG_LUT_ORDER, LOG_LUTS, logGain, logMedia, logStage, logTable, LOG_CASTS, ownTable, setLogMedia, uncast, type Rgb } from '../src/core/log';
 import { matchGains } from '../src/core/match';
 import { changeStyle, makeSettings, STYLES, upgradeSettings } from '../src/core/styles';
 import type { Clip, FrameSample, MediaItem } from '../src/core/types';
@@ -170,5 +170,43 @@ describe('el resto de la app con Log', () => {
     const media = [video('a', { samples: shade(gray) }), video('b', { samples: shade(shown) })];
     const clips = media.map((m): Clip => ({ id: `c${m.id}`, mediaId: m.id, start: 0, duration: 2 }));
     for (const gain of matchGains(clips, media, 1, new Set(['a']))) for (const v of gain!) expect(v).toBeCloseTo(1, 1);
+  });
+});
+
+describe('LUT propia para Log', () => {
+  // Una LUT cualquiera, del mismo tamaño y de otro, hecha para recibir la imagen Log.
+  const make = (size: number) => {
+    const develop = developer(LOG_LUTS.teal.recipe);
+    const data = new Uint8Array(size ** 3 * 4);
+    let at = 0;
+    for (let b = 0; b < size; b++) for (let g = 0; g < size; g++) for (let r = 0; r < size; r++) {
+      for (const v of develop([r / (size - 1), g / (size - 1), b / (size - 1)])) data[at++] = Math.round(v * 255);
+      data[at++] = 255;
+    }
+    return { size, data };
+  };
+
+  it('se consulta con la imagen Log, tal como es', () => {
+    const own = make(33);
+    expect(ownTable(own).data).toEqual(own.data);
+    const bigger = ownTable(make(65)).data;
+    const worst = bigger.reduce((most, v, i) => Math.max(most, Math.abs(v - own.data[i])), 0);
+    expect(worst).toBeLessThanOrEqual(1);
+  });
+
+  it('respeta la exposición y lo que haya tocado el navegador', () => {
+    const own = make(65);
+    for (const options of [{ gain: [2, 2, 2] as Rgb }, { cast: 5 }]) {
+      const [mine, reference] = [ownTable(own, 1, options).data, logTable('teal', 1, options).data];
+      let sum = 0;
+      for (let i = 0; i < mine.length; i++) sum += Math.abs(mine[i] - reference[i]);
+      expect(sum / mine.length).toBeLessThan(6);
+    }
+  });
+
+  it('sin el archivo se queda en Natural, y con menos fuerza se acerca a ella', () => {
+    const log = { id: 'own' as const, amount: 1, own: { ref: 'x', name: 'Mía' } };
+    expect(logStage({ log, exposure: 0, warmth: 0 }, [1])!.tables[1].data).toEqual(logTable('natural').data);
+    expect(ownTable(make(33), 0).data).toEqual(logTable('natural').data);
   });
 });

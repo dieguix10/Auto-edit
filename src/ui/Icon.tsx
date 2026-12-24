@@ -44,6 +44,13 @@ import ScanEye from 'lucide-react-native/icons/scan-eye';
 import Smile from 'lucide-react-native/icons/smile';
 import MicVocal from 'lucide-react-native/icons/mic-vocal';
 
+import Captions from 'lucide-react-native/icons/captions';
+import Camera from 'lucide-react-native/icons/camera';
+import Ellipsis from 'lucide-react-native/icons/ellipsis';
+import Mic from 'lucide-react-native/icons/mic';
+import Redo from 'lucide-react-native/icons/redo-2';
+import Square from 'lucide-react-native/icons/square';
+
 import { color } from './theme';
 
 const icons = {
@@ -91,6 +98,12 @@ const icons = {
   look: ScanEye,
   emoji: Smile,
   voice: MicVocal,
+  subtitles: Captions,
+  camera: Camera,
+  more: Ellipsis,
+  mic: Mic,
+  redo: Redo,
+  stop: Square,
 };
 
 export type IconName = keyof typeof icons;

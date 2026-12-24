@@ -5,10 +5,13 @@ import { suggestStyle } from '@/core/story';
 import { changeStyle, STYLES } from '@/core/styles';
 import type { Taste } from '@/core/taste';
 import { totalDuration } from '@/core/timeline';
+import { pendingSpeech } from '@/core/captions';
 import type { Clip, EditSettings, MediaItem, SubjectKind } from '@/core/types';
-import { EngineError, throwIfCancelled, type VideoEngine } from '@/engine/types';
+import { EngineError, errorMessage, throwIfCancelled, type VideoEngine } from '@/engine/types';
 
-export type StageId = 'check' | 'analyze' | 'select' | 'assemble';
+import { transcribeMedia } from './transcribe';
+
+export type StageId = 'check' | 'analyze' | 'select' | 'listen' | 'assemble';
 export type StageStatus = 'waiting' | 'running' | 'done' | 'skipped';
 
 export interface Stage {
@@ -32,7 +35,7 @@ interface Input {
   settings: EditSettings;
   /** Lo aprendido de montajes anteriores. */
   taste?: Taste | null;
-  engine: Pick<VideoEngine, 'analyze' | 'canAnalyze'>;
+  engine: Pick<VideoEngine, 'analyze' | 'canAnalyze' | 'speech'>;
   resolveUri: (ref: string) => Promise<string | null>;
   onStages: (stages: Stage[]) => void;
   /** Archivo que se está analizando, para enseñarlo en pantalla. */
@@ -42,10 +45,11 @@ interface Input {
   signal?: AbortSignal;
 }
 
-export const initialStages = (): Stage[] => [
+export const initialStages = (captions = false): Stage[] => [
   { id: 'check', title: 'Comprobar los archivos', status: 'waiting', detail: null, progress: 0 },
   { id: 'analyze', title: 'Mirar y escuchar cada toma', status: 'waiting', detail: null, progress: 0 },
   { id: 'select', title: 'Elegir los mejores tramos', status: 'waiting', detail: null, progress: 0 },
+  ...(captions ? [{ id: 'listen' as const, title: 'Escribir lo que se dice', status: 'waiting' as const, detail: null, progress: 0 }] : []),
   { id: 'assemble', title: 'Montar la línea de tiempo', status: 'waiting', detail: null, progress: 0 },
 ];
 
@@ -56,7 +60,8 @@ export const initialStages = (): Stage[] => [
 export async function runAutoEdit(input: Input): Promise<AutoEditResult> {
   const { engine, resolveUri, signal } = input;
   let { settings } = input;
-  let stages = initialStages();
+  const listens = settings.captions != null && engine.speech != null;
+  let stages = initialStages(listens);
   const set = (id: StageId, patch: Partial<Stage>) => {
     stages = stages.map((s) => (s.id === id ? { ...s, ...patch } : s));
     input.onStages(stages);
@@ -136,7 +141,7 @@ export async function runAutoEdit(input: Input): Promise<AutoEditResult> {
 
   throwIfCancelled(signal);
   set('select', { status: 'running' });
-  const media = input.media.map((m) => measured.get(m.id) ?? m);
+  let media = input.media.map((m) => measured.get(m.id) ?? m);
   let chosen: string | null = null;
   if (settings.autoStyle) {
     const { style, reason } = suggestStyle(media.filter((m) => uris.has(m.id)));
@@ -160,6 +165,31 @@ export async function runAutoEdit(input: Input): Promise<AutoEditResult> {
       .filter(Boolean)
       .join(' · '),
   });
+
+  if (listens) {
+    // Solo se escuchan las tomas que han entrado: transcribir es lo más lento de todo.
+    const used = new Set(timeline.map((c) => c.mediaId));
+    const chosenMedia = media.filter((m) => used.has(m.id));
+    set('listen', { status: 'running', detail: pendingSpeech(chosenMedia).length ? 'Preparando el modelo de voz' : null });
+    try {
+      await transcribeMedia({
+        media: chosenMedia,
+        speech: engine.speech!,
+        resolveUri: async (ref) => uris.get(input.media.find((m) => m.ref === ref)!.id) ?? null,
+        signal,
+        onProgress: (step, progress) => set('listen', { progress, detail: step === 'download' ? 'Descargando el modelo de voz. Solo pasa una vez' : 'Escuchando' }),
+        onDone: (id, result) => {
+          media = media.map((m) => (m.id === id ? { ...m, ...result } : m));
+        },
+      });
+      const words = media.reduce((sum, m) => sum + (used.has(m.id) ? (m.speech?.words.length ?? 0) : 0), 0);
+      set('listen', { status: 'done', progress: 1, detail: words ? plural(words, 'palabra', 'palabras') : 'No se oye hablar en los planos elegidos' });
+    } catch (error) {
+      throwIfCancelled(signal);
+      // El montaje vale igual sin subtítulos: se pueden pedir después desde el editor.
+      set('listen', { status: 'skipped', detail: errorMessage(error) });
+    }
+  }
 
   const length = totalDuration(timeline);
   const short = settings.targetDuration != null && length < settings.targetDuration - 0.5;

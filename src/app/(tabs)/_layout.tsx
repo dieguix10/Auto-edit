@@ -1,5 +1,5 @@
 import { Tabs } from 'expo-router/js-tabs';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from '@/ui/Icon';
@@ -52,7 +52,7 @@ export default function TabsLayout() {
 }
 
 const styles = StyleSheet.create({
-  bar: { backgroundColor: color.bg, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line, paddingTop: 8 },
+  bar: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.78)', borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line, paddingTop: 8, backdropFilter: 'blur(24px)', WebkitBackdropFilter: 'blur(24px)' } as ViewStyle,
   inner: { flexDirection: 'row', width: '100%', maxWidth: MAX_WIDTH, alignSelf: 'center' },
   tab: { flex: 1, alignItems: 'center', gap: 3, paddingVertical: 2 },
   label: { fontSize: 11, lineHeight: 14 },

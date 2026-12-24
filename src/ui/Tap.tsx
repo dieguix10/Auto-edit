@@ -8,7 +8,8 @@ interface Props extends Omit<PressableProps, 'style'> {
 }
 
 /** Superficie pulsable con la respuesta táctil común a toda la app. */
-export function Tap({ style, disabled, onPressIn, onPressOut, children, ...rest }: Props) {
+export function Tap({ style, disabled, onPressIn, onPressOut, children, accessibilityState, ...rest }: Props) {
+  const { checked, selected, expanded } = accessibilityState ?? {};
   const pressed = useSharedValue(0);
   const still = useReducedMotion();
   const animated = useAnimatedStyle(() => ({
@@ -19,7 +20,11 @@ export function Tap({ style, disabled, onPressIn, onPressOut, children, ...rest 
     <AnimatedPressable
       accessibilityRole="button"
       disabled={disabled}
-      accessibilityState={{ disabled: !!disabled, ...rest.accessibilityState }}
+      // La web solo entiende estos nombres; en el iPhone equivalen a `accessibilityState`.
+      aria-disabled={disabled ? true : undefined}
+      aria-checked={checked}
+      aria-selected={selected}
+      aria-expanded={expanded}
       onPressIn={(e) => {
         pressed.value = withTiming(1, { duration: 90 });
         onPressIn?.(e);

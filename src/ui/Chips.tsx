@@ -1,9 +1,10 @@
-import { ScrollView, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 
 import { tick } from './haptics';
+import { Strip } from './Strip';
 import { Tap } from './Tap';
 import { Text } from './Text';
-import { color, radius, space } from './theme';
+import { color, radius } from './theme';
 
 /** Una opción entre varias cuando no caben en una sola barra. */
 export function Chips<T extends string>({
@@ -18,14 +19,7 @@ export function Chips<T extends string>({
   onChange: (value: T) => void;
 }) {
   return (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      style={{ flexGrow: 0 }}
-      contentContainerStyle={{ gap: space.s }}
-      accessibilityRole="radiogroup"
-      accessibilityLabel={label}
-    >
+    <Strip role="radiogroup" label={label}>
       {options.map((o) => {
         const active = o.value === value;
         return (
@@ -45,7 +39,7 @@ export function Chips<T extends string>({
           </Tap>
         );
       })}
-    </ScrollView>
+    </Strip>
   );
 }
 

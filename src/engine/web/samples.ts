@@ -3,6 +3,7 @@ import { NO_EFFECTS } from '@/core/effects';
 import { logStage } from '@/core/log';
 import { plainScene, type Scene } from '@/core/scene';
 import type { ColorSettings, EffectSettings, TitleSettings } from '@/core/types';
+import { loadLut } from '@/data/lut';
 
 import type { Montage } from '../types';
 import { loadOverlayFonts, Overlay } from './overlay';
@@ -67,7 +68,9 @@ async function paint(image: string, size: Size, variants: [string, Variant][], {
     for (const [id, { color, effects: over, title = null }] of variants) {
       const effects = { ...NO_EFFECTS, ...over };
       const montage = { title, overlays: [], effects, shots: [{ date: null }], beat: null } as unknown as Montage;
-      const log = logStage({ log: color?.log === undefined ? chosen : color.log, exposure: 0, warmth: 0 }, [mark]);
+      const lut = color?.log === undefined ? chosen : color.log;
+      const own = lut?.id === 'own' && lut.own ? await loadLut(lut.own.ref).catch(() => null) : null;
+      const log = logStage({ log: lut, exposure: 0, warmth: 0 }, [mark], own);
       const now: Scene = { ...scene, layer: { ...scene.layer, log: log ? mark : 0 }, warp: { ...scene.warp, glow: effects.glow }, title: title && { age: 9, left: 9 } };
       painter.setLook({ grade: resolveGrade({ ...DEFAULT_COLOR, ...color }), lut: null, log, effects, fit: 'fill' });
       painter.draw({ scene: now, main, under: null, overlay: overlay.draw(now, montage, time), time });

@@ -20,7 +20,7 @@ import { EngineError, throwIfCancelled, type RenderJob, type RenderOutput, type 
 import { loadOverlayFonts, Overlay } from './overlay';
 import { createPainter, type Picture } from './painter';
 import { Mixer, SAMPLE_RATE } from './sound';
-import { open, photoBitmap, trackSize, videoTrack } from './source';
+import { makeCanvas, open, photoBitmap, trackSize, videoTrack } from './source';
 
 const SECTION = 4;
 
@@ -74,6 +74,38 @@ class ShotReader {
     await this.frames?.return?.();
     this.input?.dispose();
     (this.photo?.image as ImageBitmap | undefined)?.close();
+  }
+}
+
+/** Si el dispositivo sabe codificar a ese tamaño. Se pregunta al codificador, no se supone. */
+export async function canEncode(width: number, height: number): Promise<boolean> {
+  return (await getFirstEncodableVideoCodec(['avc', 'hevc', 'vp9', 'av1'], { width, height, bitrate: 25e6 }).catch(() => null)) != null;
+}
+
+/** Un fotograma del montaje, con todo lo que lleva encima. */
+export async function still({ width, height, montage }: Omit<RenderJob, 'fps' | 'bitrate'>, time: number): Promise<string> {
+  await loadOverlayFonts();
+  const scene = sceneAt(montage, clipOffsets(montage.shots), time, true);
+  if (!scene) throw new EngineError('failed', 'El montaje no tiene ningún clip.');
+  const { index, source, rect } = scene.layer;
+  const painter = createPainter(width, height);
+  const overlay = new Overlay(width, height);
+  const longest = Math.max(width, height) * Math.max(1, 1 / Math.min(rect.w, rect.h));
+  const reader = new ShotReader(montage.shots[index], index, [source], Math.min(4096, longest));
+  try {
+    painter.setLook(montage);
+    await overlay.load(montage.images).catch(() => {});
+    painter.draw({ scene, main: await reader.next(), under: null, overlay: overlay.draw(scene, montage, time), time });
+    // El lienzo se vacía al ceder el turno: hay que copiarlo en el mismo instante en que se dibuja.
+    const { canvas, ctx } = makeCanvas(width, height);
+    ctx.drawImage(painter.canvas, 0, 0);
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.94));
+    if (!blob) throw new EngineError('failed', 'No se ha podido guardar el fotograma.');
+    return registerBlob(blob);
+  } finally {
+    await reader.close().catch(() => {});
+    painter.dispose();
+    overlay.dispose();
   }
 }
 

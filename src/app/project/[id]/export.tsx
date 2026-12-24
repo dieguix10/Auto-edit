@@ -2,10 +2,11 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { suggestedFps } from '@/core/cadence';
 import { bytes, clock, plural } from '@/core/format';
 import { aspectOf, estimateBytes, outputSize } from '@/core/output';
 import { totalDuration } from '@/core/timeline';
-import type { Quality } from '@/core/types';
+import type { Quality, Resolution } from '@/core/types';
 import * as mediaStore from '@/data/mediaStore';
 import { usePreferences, type Preferences } from '@/data/preferences';
 import { useProject, useProjects } from '@/data/projects';
@@ -16,6 +17,7 @@ import { EngineError, errorMessage } from '@/engine/types';
 import { projectCover } from '@/features/media/ProjectCard';
 import { MontagePlayer } from '@/features/player/MontagePlayer';
 import { exportMontage } from '@/pipeline/exportMontage';
+import { Backdrop } from '@/ui/Backdrop';
 import { Button } from '@/ui/Button';
 import { FormatPicker } from '@/ui/FormatPicker';
 import { success } from '@/ui/haptics';
@@ -41,9 +43,11 @@ export default function Export() {
   const project = useProject(id);
   const update = useProjects((s) => s.update);
   const preferences = usePreferences();
-  const [options, setOptions] = useState<Pick<Preferences, 'resolution' | 'fps' | 'quality'>>({
+  const usual = engine.canCompose || preferences.fps !== 60 ? preferences.fps : 30;
+  const suggested = project ? suggestedFps(project.timeline ?? [], project.media, usual) : usual;
+  const [options, setOptions] = useState<Pick<Preferences, 'fps' | 'quality'> & { resolution: Resolution }>({
     resolution: preferences.resolution,
-    fps: engine.canCompose || preferences.fps !== 60 ? preferences.fps : 30,
+    fps: suggested,
     quality: preferences.quality,
   });
   const [progress, setProgress] = useState<number | null>(null);
@@ -52,6 +56,17 @@ export default function Export() {
   const { width: windowWidth } = useWindowDimensions();
 
   useEffect(() => () => task.current?.abort(), []);
+  const [fourK, setFourK] = useState(false);
+  const shape = project?.settings.format;
+  useEffect(() => {
+    if (!shape) return;
+    let alive = true;
+    const { width, height } = outputSize(shape, '2160p');
+    void engine.canEncode?.(width, height).then((can) => alive && setFourK(can));
+    return () => {
+      alive = false;
+    };
+  }, [shape]);
   if (!project) return <NotFound />;
 
   const timeline = project.timeline ?? [];
@@ -59,6 +74,8 @@ export default function Export() {
   const { format } = project.settings;
   const size = outputSize(format, options.resolution);
   const cover = projectCover(project);
+  const used = new Set(timeline.map((c) => c.mediaId));
+  const sharp = project.media.some((m) => used.has(m.id) && Math.min(m.width, m.height) > 1440);
   const inner = Math.min(windowWidth, MAX_WIDTH) - space.gutter * 2;
   const frameWidth = Math.min(inner, 300 * aspectOf(format));
   const frame = { width: frameWidth, height: frameWidth / aspectOf(format) };
@@ -94,6 +111,7 @@ export default function Export() {
   return (
     <Screen
       title="Exportar"
+      backdrop={<Backdrop media={cover.media} time={cover.time} />}
       onBack={() => {
         task.current?.abort();
         goBack();
@@ -130,14 +148,19 @@ export default function Export() {
           <Section title="Resolución" aside={`${size.width} × ${size.height}`}>
             <Segmented
               label="Resolución"
-              value={options.resolution as string}
-              onChange={(resolution) => setOptions({ ...options, resolution: resolution as Preferences['resolution'] })}
+              value={options.resolution}
+              onChange={(resolution) => setOptions({ ...options, resolution })}
               options={[
                 { value: '720p', label: '720p' },
                 { value: '1080p', label: '1080p' },
-                { value: '2160p', label: '4K, pronto', disabled: true },
+                ...(fourK ? [{ value: '2160p' as const, label: '4K' }] : []),
               ]}
             />
+            {options.resolution === '2160p' ? (
+              <Text variant="small" tone="dim">
+                {sharp ? 'Tarda unas cuatro veces más que 1080p y gasta mucha memoria y batería. Si la app se cierra, vuelve a 1080p.' : 'Ninguno de tus archivos llega a 4K: tardará más y no se verá más nítido que en 1080p.'}
+              </Text>
+            ) : null}
           </Section>
           <Section title="Formato">
             <FormatPicker value={format} onChange={(f) => update(project.id, { settings: { ...project.settings, format: f } })} />
@@ -149,10 +172,16 @@ export default function Export() {
               onChange={(fps) => setOptions({ ...options, fps })}
               options={[
                 { value: 24, label: '24 fps' },
+                { value: 25, label: '25 fps' },
                 { value: 30, label: '30 fps' },
                 ...(engine.canCompose ? [{ value: 60 as const, label: '60 fps' }] : []),
               ]}
             />
+            {suggested !== usual ? (
+              <Text variant="small" tone="dim">
+                {options.fps === suggested ? `Tus vídeos están grabados a ${suggested} fps. Exportarlos igual evita tirones.` : `Tus vídeos están grabados a ${suggested} fps: a ${options.fps} se repetirán imágenes y puede verse a tirones.`}
+              </Text>
+            ) : null}
           </Section>
           {engine.canCompose ? (
             <Section title="Calidad">

@@ -14,6 +14,8 @@ export const SAMPLE_RATE = 48000;
 /** Sin un fundido mínimo, cada corte suena como un chasquido. */
 const DECLICK = 0.008;
 const MUSIC_OUT = 1.6;
+/** Volumen al que queda lo demás mientras se narra. */
+const UNDER_VOICE = 0.28;
 /** Sin decodificador por partes hay que leer el archivo entero; por encima de esto, un móvil se queda sin memoria. */
 export const MAX_WHOLE_FILE = 300e6;
 
@@ -134,20 +136,58 @@ export class Mixer {
   async section(from: number, duration: number): Promise<AudioBuffer> {
     const context = new OfflineAudioContext(2, Math.max(1, Math.round(duration * SAMPLE_RATE)), SAMPLE_RATE);
     const to = from + duration;
-    await this.addMusic(context, from, to);
+    // Mientras se narra, la música y el sonido original bajan juntos.
+    const bed = context.createGain();
+    bed.connect(context.destination);
+    if (this.montage.voice.length > 0) automate(bed.gain, this.underVoice(), from, to, from);
+    await this.addVoice(context, from, to);
+    await this.addMusic(context, bed, from, to);
     this.addAmbience(context, from, to);
     this.addCues(context, from, to);
     for (const [i, shot] of this.montage.shots.entries()) {
       const start = this.offsets[i];
       if (shot.kind === 'photo' || !shot.uri || shot.volume <= 0 || start >= to || start + shot.duration <= from) continue;
-      await this.addShot(context, shot, start, from, to);
+      await this.addShot(context, bed, shot, start, from, to);
     }
     const mix = await context.startRendering();
     for (let c = 0; c < mix.numberOfChannels; c++) limit(mix.getChannelData(c));
     return mix;
   }
 
-  private async addMusic(context: OfflineAudioContext, from: number, to: number): Promise<void> {
+  private underVoice(): Point[] {
+    const points: Point[] = [[0, 1]];
+    for (const { start, duration, volume } of [...this.montage.voice].sort((a, b) => a.start - b.start)) {
+      if (volume <= 0) continue;
+      const last = points[points.length - 1];
+      // Dos tomas casi seguidas: no da tiempo a subir y bajar.
+      if (points.length > 1 && start - 0.7 <= last[0]) points.splice(-1);
+      else points.push([Math.max(last[0], start - 0.25), 1]);
+      points.push([Math.max(points[points.length - 1][0], start), UNDER_VOICE], [start + duration, UNDER_VOICE], [start + duration + 0.45, 1]);
+    }
+    return points;
+  }
+
+  private async addVoice(context: OfflineAudioContext, from: number, to: number): Promise<void> {
+    for (const take of this.montage.voice) {
+      if (take.volume <= 0 || take.start >= to || take.start + take.duration <= from) continue;
+      const whole = await this.whole(take.uri);
+      if (!whole) {
+        this.warnings.add('No se ha podido leer tu grabación de voz.');
+        continue;
+      }
+      const gain = context.createGain();
+      const end = take.start + take.duration;
+      automate(gain.gain, [[take.start, 0], [take.start + 0.02, take.volume], [end - 0.05, take.volume], [end, 0]], Math.max(from, take.start), Math.min(to, end), from);
+      gain.connect(context.destination);
+      const node = context.createBufferSource();
+      node.buffer = whole.buffer;
+      node.connect(gain);
+      node.start(Math.max(0, take.start - from), Math.max(0, from - take.start));
+      node.stop(Math.min(to, end) - from);
+    }
+  }
+
+  private async addMusic(context: OfflineAudioContext, bed: AudioNode, from: number, to: number): Promise<void> {
     const { music, duck } = this.montage;
     if (!music || music.volume <= 0 || from >= this.total) return;
     let buffer: AudioBuffer;
@@ -165,7 +205,7 @@ export class Mixer {
     }
     const gain = context.createGain();
     automate(gain.gain, points, from, to, from);
-    gain.connect(context.destination);
+    gain.connect(bed);
     const length = Math.min(music.duration, buffer.duration);
     const node = context.createBufferSource();
     node.buffer = buffer;
@@ -207,7 +247,7 @@ export class Mixer {
     }
   }
 
-  private async addShot(context: OfflineAudioContext, shot: Shot, offset: number, from: number, to: number): Promise<void> {
+  private async addShot(context: OfflineAudioContext, bed: AudioNode, shot: Shot, offset: number, from: number, to: number): Promise<void> {
     const a = Math.max(0, from - offset);
     const b = Math.min(shot.duration, to - offset);
     const rise = Math.min(Math.max(shot.in, DECLICK), shot.duration / 2);
@@ -225,7 +265,7 @@ export class Mixer {
       b,
       from - offset,
     );
-    gain.connect(context.destination);
+    gain.connect(bed);
 
     const first = sourceAt(shot, a);
     const last = sourceAt(shot, b);

@@ -20,6 +20,7 @@ export interface Feature {
 export const FEATURES: Feature[] = [
   { id: 'recognize', name: 'Reconocer lo que aparece', kind: 'ai', status: 'ready', phase: 2, web: true, detail: 'Personas, animales, comida, vehículos y objetos, con un modelo que se ejecuta en tu dispositivo. Puede fallar con lo pequeño, lo tapado o de noche.' },
   { id: 'reframe', name: 'Encuadrar al protagonista', kind: 'ai', status: 'ready', phase: 2, web: true, detail: 'Al pasar de horizontal a vertical, mantiene dentro lo que ha reconocido.' },
+  { id: 'subtitles', name: 'Subtítulos automáticos', kind: 'ai', status: 'ready', phase: 5, web: true, detail: 'Un modelo de voz escribe lo que se dice en español, inglés, francés o alemán. Se corrigen frase a frase. Falla más con ruido, música alta o nombres propios.' },
   { id: 'moments', name: 'Selección de tramos', kind: 'rules', status: 'ready', phase: 1, detail: 'Mide movimiento, nitidez, luz, color y temblor. No juzga si un plano es bonito.' },
   { id: 'autostyle', name: 'Elegir el estilo', kind: 'rules', status: 'ready', phase: 3, web: true, detail: 'Por lo que aparece, cuánto se mueve y si alguien habla. Te dice en qué se ha basado.' },
   { id: 'story', name: 'Estructura del montaje', kind: 'rules', status: 'ready', phase: 3, detail: 'Apertura, desarrollo, momento fuerte y cierre, colocados según la música. Explica por qué está cada plano.' },
@@ -36,10 +37,10 @@ export const FEATURES: Feature[] = [
   { id: 'titles', name: 'Títulos y textos', kind: 'edit', status: 'ready', phase: 2, web: true, detail: 'Diez estilos de letra y cinco animaciones.' },
   { id: 'transitions', name: 'Transiciones', kind: 'edit', status: 'ready', phase: 2, web: true, detail: 'Diez tipos, o variadas según lo fuerte que sea cada corte.' },
   { id: 'speed', name: 'Velocidad, volumen y encuadre', kind: 'edit', status: 'ready', phase: 2, web: true, detail: 'Clip a clip, con cámara lenta progresiva. Al cambiar la velocidad también cambia el tono del sonido.' },
+  { id: 'voice', name: 'Voz en off', kind: 'edit', status: 'ready', phase: 5, web: true, detail: 'Grabas con el micrófono mientras ves el montaje. Lo demás baja solo.' },
+  { id: '4k', name: 'Exportación en 4K', kind: 'edit', status: 'ready', phase: 4, web: true, detail: 'Solo aparece si tu dispositivo sabe codificarlo. En un iPhone aún no se ha medido cuánta memoria gasta.' },
   { id: 'merge', name: 'Unión, recorte y orden', kind: 'edit', status: 'ready', phase: 1, detail: 'Vídeos y fotos en un solo archivo, sin tocar los originales.' },
-  { id: 'subtitles', name: 'Subtítulos automáticos', kind: 'ai', status: 'planned', phase: 5, detail: 'Hace falta un modelo de voz. De momento puedes escribir texto en cada clip.' },
   { id: 'track', name: 'Textos que siguen a un objeto', kind: 'ai', status: 'planned', phase: 5, detail: 'Las capas se quedan donde las pones.' },
-  { id: '4k', name: 'Exportación en 4K', kind: 'edit', status: 'planned', phase: 4, detail: 'Pendiente de medir memoria y temperatura en un iPhone real.' },
   { id: 'highlights', name: 'Entender la escena', kind: 'ai', status: 'planned', phase: 6, detail: 'Saber qué está pasando, no solo qué aparece. Podrías pedirle cambios escribiendo.' },
 ];
 

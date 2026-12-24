@@ -29,5 +29,10 @@ export const FACES: Record<TitleStyle, Face> = {
   neon: { family: font.medium, size: 0.1, wide: 0.56, tracking: 0, leading: 1.2, paint: 'neon' },
 };
 export const CAPTION: Face = { family: font.medium, size: 0.054, wide: 0.54, tracking: -0.01, leading: 1.25 };
+/** Subtítulos de lo que se dice. */
+export const SPOKEN = {
+  line: { family: font.semibold, size: 0.074, leading: 1.28 },
+  word: { family: font.semibold, size: 0.13, leading: 1.1 },
+} as const;
 /** Los textos de las capas van algo más pequeños que el título. */
 export const LAYER_SCALE = 0.8;

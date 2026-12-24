@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, TextInput, View } from 'react-native';
 
 import { INK_OPTIONS, SHAPE_ORDER, SHAPES, TEXT_ANIM_ORDER, TEXT_ANIMS } from '@/core/effects';
 import { seconds } from '@/core/format';
@@ -15,6 +15,7 @@ import { Icon, type IconName } from '@/ui/Icon';
 import { Notice } from '@/ui/Notice';
 import { Slider } from '@/ui/Slider';
 import { Swatches } from '@/ui/Swatches';
+import { Strip } from '@/ui/Strip';
 import { Tap } from '@/ui/Tap';
 import { Text } from '@/ui/Text';
 import { Toggle } from '@/ui/Toggle';
@@ -83,7 +84,7 @@ export function LayersPanel({ items, selected, time, total, onSelect, set, drag,
       </View>
       {error ? <Notice kind="error">{error}</Notice> : null}
       {items.length > 0 ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ gap: space.s }}>
+        <Strip>
           {items.map((i) => (
             <Tap key={i.id} onPress={() => onSelect(i)} accessibilityState={{ selected: i.id === selected }} style={[styles.layer, i.id === selected && styles.active]}>
               <Text variant="label" tone={i.id === selected ? 'text' : 'dim'} numberOfLines={1} style={{ maxWidth: 120 }}>
@@ -91,7 +92,7 @@ export function LayersPanel({ items, selected, time, total, onSelect, set, drag,
               </Text>
             </Tap>
           ))}
-        </ScrollView>
+        </Strip>
       ) : (
         <Text variant="small" tone="faint">
           Añade una capa y arrástrala sobre el vídeo. Con dos dedos cambias su tamaño y la giras.

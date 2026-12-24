@@ -47,6 +47,7 @@ export default function Settings() {
           onChange={(v) => set({ fps: v })}
           options={[
             { value: 24, label: '24 fps' },
+            { value: 25, label: '25 fps' },
             { value: 30, label: '30 fps' },
             ...(engine.canCompose ? [{ value: 60 as const, label: '60 fps' }] : []),
           ]}

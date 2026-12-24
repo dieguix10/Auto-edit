@@ -59,7 +59,7 @@ export const MontagePlayer = forwardRef<PlayerHandle, PlayerProps>(function Mont
   }, [clips, media, settings]);
 
   useImperativeHandle(ref, () => ({
-    play: () => preview.current?.play(),
+    play: (muted) => preview.current?.play(muted),
     pause: () => preview.current?.pause(),
     seek: (t) => preview.current?.seek(t),
   }), []);

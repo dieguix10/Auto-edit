@@ -21,7 +21,7 @@ export default function Capabilities() {
     <Screen title="Qué hace y qué no">
       <Text tone="dim">
         {engine.canCompose
-          ? 'La inteligencia artificial reconoce qué aparece en la imagen. Elegir los tramos, darles estructura, cortar a ritmo y quitar pausas se hace con mediciones y reglas.'
+          ? 'La inteligencia artificial reconoce qué aparece en la imagen y escribe lo que se dice. Elegir los tramos, darles estructura, cortar a ritmo y quitar pausas se hace con mediciones y reglas.'
           : 'En esta versión, la edición automática funciona con mediciones de la imagen y reglas de montaje, sin inteligencia artificial.'}
       </Text>
       {GROUPS.map(({ kind, title }) => {
@@ -35,6 +35,11 @@ export default function Capabilities() {
       <Section title="Pendiente">
         <List items={planned} planned />
       </Section>
+      {engine.speech ? (
+        <Text variant="small" tone="faint">
+          Los subtítulos usan un modelo de voz FastConformer de NVIDIA NeMo, con licencia CC BY 4.0, reducido a 4 bits para que quepa en un móvil.
+        </Text>
+      ) : null}
     </Screen>
   );
 }

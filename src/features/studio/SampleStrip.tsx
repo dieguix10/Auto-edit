@@ -1,10 +1,11 @@
 import { Image } from 'expo-image';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { tick } from '@/ui/haptics';
+import { Strip } from '@/ui/Strip';
 import { Tap } from '@/ui/Tap';
 import { Text } from '@/ui/Text';
-import { color, radius, space } from '@/ui/theme';
+import { color, radius } from '@/ui/theme';
 
 /** Opciones que se eligen viéndolas aplicadas a un fotograma del proyecto. */
 export function SampleStrip<T extends string>({
@@ -21,7 +22,7 @@ export function SampleStrip<T extends string>({
   onChange: (value: T) => void;
 }) {
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ gap: space.s }} accessibilityRole="radiogroup" accessibilityLabel={label}>
+    <Strip role="radiogroup" label={label}>
       {options.map((o) => {
         const active = o.value === value;
         return (
@@ -43,7 +44,7 @@ export function SampleStrip<T extends string>({
           </Tap>
         );
       })}
-    </ScrollView>
+    </Strip>
   );
 }
 

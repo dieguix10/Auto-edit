@@ -1,13 +1,14 @@
-import { CanvasSink, type Input, type WrappedCanvas } from 'mediabunny';
+import { CanvasSink, VideoSampleSink, type Input } from 'mediabunny';
 
-import { sceneAt, type Layer, type Scene, type Shot } from '@/core/scene';
+import { note } from '@/core/diary';
+import { sceneAt, sourceAt, type Layer, type Scene, type Shot } from '@/core/scene';
 import { clipOffsets } from '@/core/timeline';
 
 import type { Montage } from '../types';
 import { loadOverlayFonts, Overlay } from './overlay';
 import { createPainter, type Painter, type Picture } from './painter';
 import { Mixer } from './sound';
-import { open, photoBitmap, trackSize, videoTrack } from './source';
+import { makeCanvas, open, photoBitmap, trackSize, videoTrack } from './source';
 
 const SECTION = 4;
 /** Lado mayor al que se decodifica en marcha: nítido en un móvil y rápido de leer. */
@@ -20,17 +21,28 @@ const AHEAD = 1.6;
 
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
+/** Imágenes por segundo que se preparan. Un vídeo a 60 se decodifica entero, pero dibujar la mitad cuesta la mitad. */
+const RATE = 30;
+/** Si el móvil no llega a dibujar esta parte de las imágenes, se reduce el tamaño del lienzo. */
+const TIGHT = 1 / 22;
+
+interface Ready {
+  canvas: HTMLCanvasElement;
+  timestamp: number;
+}
+
 /** Lee un plano hacia delante con unos pocos fotogramas de reserva. */
 class Feed {
-  private queue: WrappedCanvas[] = [];
-  private current: WrappedCanvas | null = null;
+  private queue: Ready[] = [];
+  private current: Ready | null = null;
   private input: Input | null = null;
   private closed = false;
   private roomLeft: (() => void) | null = null;
   readonly ready: Promise<void>;
 
   constructor(
-    private readonly uri: string,
+    private readonly shot: Shot,
+    /** Segundos desde el principio del plano. */
     private readonly from: number,
   ) {
     let first = () => {};
@@ -39,13 +51,30 @@ class Feed {
   }
 
   private async run(first: () => void): Promise<void> {
-    this.input = open(this.uri);
+    this.input = open(this.shot.uri);
     try {
       const track = await videoTrack(this.input);
-      const sink = new CanvasSink(track, { ...(await trackSize(track, LONGEST)), fit: 'fill', poolSize: QUEUE + 4 });
-      for await (const frame of sink.canvases(this.from)) {
-        if (this.closed) return;
-        this.queue.push(frame);
+      const { width, height } = await trackSize(track, LONGEST);
+      const canvases = Array.from({ length: QUEUE + 3 }, () => makeCanvas(width, height));
+      const moments = this.moments();
+      let wanted = moments.next();
+      let drawn = 0;
+      for await (const sample of new VideoSampleSink(track).samples(wanted.value ?? 0)) {
+        if (this.closed || wanted.done) {
+          sample.close();
+          return;
+        }
+        const { timestamp } = sample;
+        while (!wanted.done && wanted.value < timestamp - 1e-3) wanted = moments.next();
+        // Solo se dibuja si le toca salir en pantalla: decodificar es rápido, copiar la imagen no.
+        if (drawn > 0 && !wanted.done && wanted.value >= timestamp + Math.max(sample.duration, 1 / 240)) {
+          sample.close();
+          continue;
+        }
+        const { canvas, ctx } = canvases[drawn++ % canvases.length];
+        sample.draw(ctx, 0, 0, width, height);
+        sample.close();
+        this.queue.push({ canvas, timestamp });
         first();
         while (this.queue.length >= QUEUE && !this.closed) await new Promise<void>((resolve) => (this.roomLeft = resolve));
       }
@@ -54,8 +83,15 @@ class Feed {
     }
   }
 
+  /** Los instantes del original que se van a ver, con su cámara lenta o rápida. */
+  private *moments(): Generator<number> {
+    const { shot, from } = this;
+    // Una transición sigue enseñando el plano un poco más allá de su final.
+    for (let k = 0; from + k / RATE < shot.duration + 3; k++) yield Math.max(0, sourceAt(shot, from + k / RATE));
+  }
+
   /** Último fotograma cuyo instante ya ha llegado. */
-  at(source: number): WrappedCanvas | null {
+  at(source: number): Ready | null {
     while (this.queue.length && (this.queue[0].timestamp <= source + 0.004 || !this.current)) this.current = this.queue.shift()!;
     this.roomLeft?.();
     return this.current;
@@ -150,12 +186,15 @@ export class Preview {
   private painter: Painter | null = null;
   private overlay: Overlay | null = null;
   private size = { width: 0, height: 0 };
+  /** Parte del tamaño a la que se dibuja. Baja sola si el móvil no llega. */
+  private detail = 1;
   private readonly feeds = new Map<number, Feed>();
   private readonly photos = new Map<number, Picture>();
   private readonly stills = new Stills();
   private mixer: Mixer | null = null;
   private sections = new Map<number, Promise<AudioBuffer>>();
   private nodes: AudioBufferSourceNode[] = [];
+  private muted = false;
   private clock: () => number = () => 0;
   private drawing = false;
   private again = false;
@@ -178,10 +217,12 @@ export class Preview {
   }
 
   private makePainter(): void {
+    const width = Math.round((this.size.width * this.detail) / 2) * 2;
+    const height = Math.round((this.size.height * this.detail) / 2) * 2;
     this.painter?.dispose();
-    this.painter = createPainter(this.size.width, this.size.height);
+    this.painter = createPainter(width, height);
     this.overlay?.dispose();
-    this.overlay = new Overlay(this.size.width, this.size.height);
+    this.overlay = new Overlay(width, height);
     if (this.montage) {
       this.painter.setLook(this.montage);
       this.loadImages();
@@ -200,7 +241,7 @@ export class Preview {
 
   setMontage(montage: Montage): void {
     const shotKey = JSON.stringify(montage.shots.map((s) => [s.uri, s.start, s.duration, s.speed, s.ramp]));
-    const soundKey = JSON.stringify([shotKey, montage.shots.map((s) => [s.volume, s.in, s.out]), montage.music, montage.duck, montage.cues, montage.cueLevel, montage.ambience]);
+    const soundKey = JSON.stringify([shotKey, montage.shots.map((s) => [s.volume, s.in, s.out]), montage.music, montage.duck, montage.cues, montage.cueLevel, montage.ambience, montage.voice]);
     const shotsChanged = shotKey !== this.shotKey;
     const soundChanged = soundKey !== this.soundKey;
     this.shotKey = shotKey;
@@ -224,7 +265,7 @@ export class Preview {
       this.restart = setTimeout(() => {
         if (!this.playing) return;
         this.halt();
-        this.play();
+        this.play(this.muted);
       }, 220);
     }
   }
@@ -240,7 +281,7 @@ export class Preview {
     this.time = Math.max(0, Math.min(this.total, time));
     if (this.playing) {
       this.halt();
-      this.play();
+      this.play(this.muted);
     } else {
       this.still();
     }
@@ -273,7 +314,9 @@ export class Preview {
 
   // --- en marcha ---
 
-  play(): void {
+  /** En silencio se usa al grabar la voz: si no, el micrófono recogería el montaje. */
+  play(muted = false): void {
+    this.muted = muted;
     if (this.playing || !this.montage || this.total === 0) return;
     if (this.time >= this.total - 0.05) this.time = 0;
     this.playing = true;
@@ -309,8 +352,21 @@ export class Preview {
     } else {
       this.useWallClock(from);
     }
-    const tick = () => {
+    let before = 0;
+    let pace = 0;
+    let slow = 0;
+    const tick = (now: number) => {
       if (!alive()) return;
+      // Una parada suelta, como al entrar un plano, no cuenta.
+      if (before && now - before < 250) pace += ((now - before) / 1000 - pace) * 0.1;
+      before = now;
+      slow = pace > TIGHT ? slow + 1 : 0;
+      if (slow > 20 && this.detail > 0.5) {
+        this.detail -= 0.25;
+        slow = pace = 0;
+        note(`Vista previa al ${this.detail * 100} % para que vaya fluida`);
+        this.makePainter();
+      }
       this.time = Math.min(this.total, this.clock());
       if (this.time >= this.total - 0.005) {
         this.time = this.total;
@@ -349,7 +405,7 @@ export class Preview {
       if (buffer) {
         const node = context.createBufferSource();
         node.buffer = buffer;
-        node.connect(context.destination);
+        if (!this.muted) node.connect(context.destination);
         const at = zero + i * SECTION;
         const late = Math.max(0, context.currentTime - at, from - i * SECTION);
         if (late < buffer.duration) node.start(Math.max(context.currentTime, at + late), late);
@@ -371,7 +427,7 @@ export class Preview {
         );
       }
     } else if (!this.feeds.has(layer.index)) {
-      this.feeds.set(layer.index, new Feed(shot.uri, layer.source));
+      this.feeds.set(layer.index, new Feed(shot, layer.local));
     }
   }
 
@@ -385,7 +441,7 @@ export class Preview {
     if (feed && feed.lag(source) > 1) {
       // El móvil no da abasto: se salta hasta el punto actual en vez de acumular retraso.
       feed.close();
-      this.feeds.set(index, new Feed(this.montage!.shots[index].uri, source + 0.2));
+      this.feeds.set(index, new Feed(this.montage!.shots[index], layer.local + 0.2));
     }
     return frame ? { key: `${index}:${frame.timestamp}`, image: frame.canvas, width: frame.canvas.width, height: frame.canvas.height } : null;
   }

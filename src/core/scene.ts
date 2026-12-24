@@ -1,6 +1,7 @@
+import { captionAt, type CaptionLine } from './captions';
 import { frameRect, insideShare, type Rect } from './framing';
 import { rampSpeed, warp } from './ramp';
-import type { ClipEffect, EditSettings, EffectSettings, OverlayItem, Ramp, TitleSettings, TransitionKind } from './types';
+import type { CaptionSettings, ClipEffect, EditSettings, EffectSettings, OverlayItem, Ramp, TitleSettings, TransitionKind } from './types';
 
 /** Un clip con todo lo necesario para dibujarlo. */
 export interface Shot {
@@ -42,6 +43,7 @@ export interface Stage {
   /** Pulso de la música en segundos del montaje. */
   beat: { first: number; step: number } | null;
   title: TitleSettings | null;
+  captions: { style: CaptionSettings; lines: CaptionLine[] } | null;
   overlays: OverlayItem[];
 }
 
@@ -49,6 +51,8 @@ export interface Layer {
   index: number;
   /** Segundo del original que toca enseñar. */
   source: number;
+  /** Segundos desde el principio del plano; pasa de su duración mientras se funde con el siguiente. */
+  local: number;
   rect: Rect;
   /** Parte del cuadro que ocupa la imagen cuando no lo llena, y el recorte que hace de fondo. */
   inset: { w: number; h: number; back: Rect } | null;
@@ -89,6 +93,8 @@ export interface Scene {
   textAlpha: number;
   /** Segundos desde que apareció el título y hasta que se va; null si no toca. */
   title: { age: number; left: number } | null;
+  /** Línea de subtítulo que toca y palabra que suena. */
+  caption: { line: number; word: number; age: number } | null;
   items: { index: number; age: number; left: number }[];
 }
 
@@ -122,7 +128,7 @@ const STILL: Warp = { x: 0, y: 0, smearX: 0, smearY: 0, turn: 0, zoom: 1, defocu
 
 /** Una imagen quieta y sin nada encima, para las muestras. */
 export function plainScene(rect: Rect): Scene {
-  return { layer: { index: 0, source: 0, rect, inset: null, gain: null }, under: null, slide: null, warp: STILL, black: 0, white: 0, text: null, textAlpha: 0, title: null, items: [] };
+  return { layer: { index: 0, source: 0, local: 0, rect, inset: null, gain: null }, under: null, slide: null, warp: STILL, black: 0, white: 0, text: null, textAlpha: 0, title: null, caption: null, items: [] };
 }
 
 /**
@@ -246,6 +252,7 @@ export function sceneAt(
     return {
       index: i,
       source: sourceAt(s, at),
+      local: at,
       // Entera, la imagen conserva su propia forma: el encuadre solo actúa si se amplía.
       rect: frameRect(s.framing, s.aspect, loose ? s.aspect : output, progress),
       inset: loose ? { ...share, back: frameRect(null, s.aspect, output, progress, 1.1) } : null,
@@ -257,6 +264,7 @@ export function sceneAt(
   const entering = !still && index > 0 && shot.in > 0 && local < shot.in;
   const overlap = entering && (shot.enter === 'dissolve' || shot.enter === 'slide');
   const p = overlap ? local / shot.in : 1;
+  const spoken = stage.captions && captionAt(stage.captions.lines, t);
   return {
     layer: layerOf(index, local),
     under: overlap ? { ...layerOf(index - 1, shots[index - 1].duration + local), mix: shot.enter === 'dissolve' ? 1 - smooth(p) : 1 } : null,
@@ -267,6 +275,7 @@ export function sceneAt(
     text: shot.text,
     textAlpha: shot.text ? (still ? 1 : clamp(Math.min(local, left) / 0.16)) : 0,
     title: stage.title?.text.trim() && t < Math.min(stage.title.seconds, total) ? { age: still ? 99 : t, left: still ? 99 : Math.min(stage.title.seconds, total) - t } : null,
+    caption: spoken && { ...spoken, age: still ? 99 : t - stage.captions!.lines[spoken.line].words[spoken.word].from },
     items: stage.overlays.flatMap((item, i) => {
       const { from, to } = itemSpan(item, total);
       return t >= from - 1e-6 && t < to ? [{ index: i, age: still ? 99 : t - from, left: still ? 99 : to - t }] : [];

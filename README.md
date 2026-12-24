@@ -1,6 +1,6 @@
 # AutoCut AI
 
-Editor de vídeo automático para todo tipo de contenido: viajes, redes, recuerdos, eventos, comida, deporte, producto o vídeos hablados. Eliges las tomas, mira y escucha cada una, monta con estructura y a ritmo de la música, y te deja retocarlo todo. Se procesa en el dispositivo.
+Editor de vídeo automático para todo tipo de contenido: viajes, redes, recuerdos, eventos, comida, deporte, producto o vídeos hablados. Eliges las tomas, mira y escucha cada una, monta con estructura y a ritmo de la música, y te deja retocarlo todo: cortes, color, efectos, subtítulos y voz en off. Se procesa en el dispositivo.
 
 Las decisiones técnicas y el plan por fases están en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md).
 
@@ -27,7 +27,14 @@ npm run web
 
 Se abre en el navegador y ahí funciona todo el flujo, incluida la exportación a MP4.
 
-Si un vídeo del iPhone no se puede leer, seguramente es HEVC. Graba con Ajustes › Cámara › Formatos › Más compatible, o prueba con otro navegador.
+Si el navegador no puede leer un vídeo del iPhone, la app lo convierte al importarlo. Tarda lo que dura el vídeo o algo más. Para evitarlo, graba con Ajustes › Cámara › Formatos › Más compatible.
+
+## LUT
+
+| Dónde | Para qué imagen | Qué hace |
+| --- | --- | --- |
+| Color › **LUT Apple Log** | Apple Log, gris y sin tratar | Las 9 incluidas y las `.cube` que importes ahí se aplican sobre el Log y lo dejan en Rec. 709 |
+| Color › **Aspectos** | Vídeo normal, o Log ya convertido | Los 16 aspectos y las `.cube` que importes ahí se aplican al final, sobre Rec. 709 |
 
 ## Verla en el iPhone
 
@@ -68,7 +75,9 @@ El motor Swift todavía no se ha compilado con las herramientas de Apple, así q
 
 | Pieza | Licencia |
 | --- | --- |
-| Modelo EfficientDet-Lite0 y MediaPipe Tasks (`public/ai-*`) | Apache 2.0, Google |
+| Modelos EfficientDet-Lite0 y BlazeFace, y MediaPipe Tasks (`public/ai-*`) | Apache 2.0, Google |
+| Modelo de voz de los subtítulos (`public/voice-model-*`, `voice-words.txt`) | CC BY 4.0, NVIDIA. Es FastConformer CTC en-de-es-fr de NeMo, en la versión ONNX de [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), modificado: recortado y reducido a 4 bits |
+| ONNX Runtime Web 1.31.1 (`public/voice-runtime.*`) | MIT, Microsoft |
 | Mediabunny y su codificador AAC | MPL 2.0. El codificador incluye código de FFmpeg (LGPL 2.1) |
 | libheif, para abrir fotos HEIC (`public/heic-*`) | LGPL 3.0. Es [libheif-js](https://github.com/catdad-experiments/libheif-js) 1.23.7 sin cambios |
 | hevc.js, para convertir vídeos HEVC (`public/hevc-*`) | MIT. Es [@hevcjs/mediabunny-plugin](https://github.com/lid-labs/hevc.js) 0.2.0, empaquetado en un archivo. Las patentes de HEVC van aparte: revísalas antes de vender la app con esta pieza |

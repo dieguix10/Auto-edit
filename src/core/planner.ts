@@ -1,8 +1,10 @@
 import { commonScale, findCuts, lookDistance, percentile, scoreSamples, scoreWindow, subjectPresence } from './analysis';
+import { fpsOf, SMOOTH } from './cadence';
 import { photoFraming, smartFraming } from './framing';
 import { createId } from './id';
 import { beatStep, beatTimes, dropTime } from './music';
 import { aspectOf } from './output';
+import { SLOWEST } from './ramp';
 import { spansWithoutSilence } from './sound';
 import { arcLengths, makeArc, portray, roleAt, tension, type Arc, type Portrait } from './story';
 import { STYLES, type StyleProfile } from './styles';
@@ -218,9 +220,15 @@ function reshape(picks: Pick[], lengths: number[]): Pick[] {
   return out;
 }
 
+/** Velocidad media de un plano que frena en el centro. */
 const RAMP_SPEED = 1.5;
+const RAMP_FASTEST = 2.8;
 
-/** Frena en el centro los planos con más acción del momento fuerte. Como mucho, uno de cada tres. */
+/**
+ * Frena en el centro los planos con más acción del momento fuerte. Como mucho, uno de cada tres.
+ * Un vídeo de 30 imágenes por segundo no da para cámara lenta: en él se acelera el resto y el centro queda a su
+ * velocidad. Si la toma no es lo bastante larga, se deja como está antes que verla a saltos.
+ */
 function addRamps(picks: Pick[], notes: ClipNote[]): ({ start: number; speed: number } | null)[] {
   let left = Math.max(1, Math.round(picks.length / 3));
   let last = -2;
@@ -228,7 +236,9 @@ function addRamps(picks: Pick[], notes: ClipNote[]): ({ start: number; speed: nu
     const fits = p.media.kind === 'video' && p.duration >= 0.9 && notes[i].role === 'peak' && !notes[i].traits.includes('calm');
     if (!fits || left === 0 || i - last < 2) return null;
     const { from, to } = freeSpan(p, picks);
-    const speed = Math.min(RAMP_SPEED, (to - from) / p.duration);
+    const needed = SMOOTH / (fpsOf(p.media) * SLOWEST);
+    const speed = Math.min(Math.max(RAMP_SPEED, needed), RAMP_FASTEST, (to - from) / p.duration);
+    if (speed < needed) return null;
     const span = p.duration * speed;
     left--;
     last = i;

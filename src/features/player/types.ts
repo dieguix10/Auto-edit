@@ -1,7 +1,7 @@
 import type { Clip, EditSettings, MediaItem } from '@/core/types';
 
 export interface PlayerHandle {
-  play: () => void;
+  play: (muted?: boolean) => void;
   pause: () => void;
   seek: (time: number) => void;
 }

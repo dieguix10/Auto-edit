@@ -1,7 +1,8 @@
-import { ScrollView, View } from 'react-native';
+import { View } from 'react-native';
 
 import { tick } from './haptics';
 import { Icon } from './Icon';
+import { Strip } from './Strip';
 import { Tap } from './Tap';
 import { color, space } from './theme';
 
@@ -27,9 +28,9 @@ export function Swatches<T>({ label, options, value, onChange, none }: { label: 
     </Tap>
   );
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ gap: space.xs }} accessibilityRole="radiogroup" accessibilityLabel={label}>
+    <Strip role="radiogroup" label={label} gap={space.xs}>
       {none ? dot('none', none, value == null, null, () => onChange(null)) : null}
       {options.map((o) => dot(o.name, o.name, o.value === value, o.color, () => onChange(o.value)))}
-    </ScrollView>
+    </Strip>
   );
 }

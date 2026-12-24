@@ -5,7 +5,7 @@ import type { StyleProfile } from './styles';
 export const GRID = { width: 48, height: 27 } as const;
 export const MAX_SAMPLES = 240;
 /** Sube cuando cambia lo que se mide, para volver a mirar los archivos antiguos. */
-export const ANALYSIS_VERSION = 3;
+export const ANALYSIS_VERSION = 4;
 
 /** Reparte los instantes de muestreo: tres por segundo, con un tope por archivo. */
 export function sampleTimes(duration: number): number[] {

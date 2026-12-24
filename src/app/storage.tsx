@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { bytes, plural } from '@/core/format';
 import type { Project } from '@/core/types';
 import { projectBytes, useProjects, useRecentProjects } from '@/data/projects';
+import { engine } from '@/engine/engine';
 import { IconButton } from '@/ui/Button';
 import { ConfirmSheet } from '@/ui/ConfirmSheet';
 import { Screen } from '@/ui/Screen';
@@ -12,6 +13,8 @@ import { Text } from '@/ui/Text';
 export default function Storage() {
   const projects = useRecentProjects();
   const remove = useProjects((s) => s.remove);
+  const [voice, setVoice] = useState(false);
+  useEffect(() => void engine.speech?.ready().then(setVoice), []);
   const [target, setTarget] = useState<Project | null>(null);
   const used = projects.reduce((sum, p) => sum + projectBytes(p), 0);
   return (
@@ -36,6 +39,16 @@ export default function Storage() {
       ) : (
         <Text tone="faint">Todavía no hay proyectos.</Text>
       )}
+      {voice && engine.speech ? (
+        <Group>
+          <Row
+            title="Modelo de voz"
+            detail={`${bytes(engine.speech.bytes)} · Se descargará de nuevo si vuelves a pedir subtítulos`}
+            right={<IconButton icon="trash" size={18} label="Eliminar el modelo de voz" onPress={() => void engine.speech?.forget().then(() => setVoice(false))} />}
+            last
+          />
+        </Group>
+      ) : null}
       <ConfirmSheet
         visible={target != null}
         title={`¿Eliminar «${target?.name}»?`}

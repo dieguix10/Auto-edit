@@ -6,7 +6,7 @@ import { Tap } from '@/ui/Tap';
 import { Text } from '@/ui/Text';
 import { color, space } from '@/ui/theme';
 
-export type EditorTab = 'cut' | 'clip' | 'effects' | 'layers' | 'title' | 'music' | 'sound' | 'color' | 'transitions';
+export type EditorTab = 'cut' | 'clip' | 'effects' | 'layers' | 'title' | 'captions' | 'voice' | 'music' | 'sound' | 'color' | 'transitions';
 
 const TABS: { id: EditorTab; label: string; icon: IconName; studio?: boolean }[] = [
   { id: 'cut', label: 'Cortar', icon: 'split' },
@@ -14,7 +14,9 @@ const TABS: { id: EditorTab; label: string; icon: IconName; studio?: boolean }[]
   { id: 'effects', label: 'Efectos', icon: 'effects', studio: true },
   { id: 'layers', label: 'Capas', icon: 'layers', studio: true },
   { id: 'title', label: 'Título', icon: 'captions', studio: true },
+  { id: 'captions', label: 'Subtítulos', icon: 'subtitles', studio: true },
   { id: 'music', label: 'Música', icon: 'music', studio: true },
+  { id: 'voice', label: 'Voz', icon: 'mic', studio: true },
   { id: 'sound', label: 'Sonido', icon: 'sound', studio: true },
   { id: 'color', label: 'Color', icon: 'color', studio: true },
   { id: 'transitions', label: 'Transición', icon: 'cuts' },

@@ -16,6 +16,8 @@ interface State {
   load: () => Promise<void>;
   create: (name: string, settings: EditSettings, media: MediaItem[]) => Project;
   update: (id: string, patch: Partial<Omit<Project, 'id'>>) => void;
+  /** Otro proyecto con el mismo montaje. No copia los archivos: los comparten. */
+  duplicate: (id: string) => Project | null;
   remove: (id: string) => Promise<void>;
   removeExport: (projectId: string, exportId: string) => Promise<void>;
 }
@@ -62,7 +64,18 @@ export const useProjects = create<State>((set, get) => {
       const { [id]: project, ...rest } = get().projects;
       if (!project) return;
       commit(rest);
-      await Promise.all(projectRefs(project).map(deleteFile));
+      // Un duplicado comparte los archivos con el original.
+      const shared = new Set(Object.values(rest).flatMap(projectRefs));
+      await Promise.all(projectRefs(project).filter((ref) => !shared.has(ref)).map(deleteFile));
+    },
+
+    duplicate: (id) => {
+      const project = get().projects[id];
+      if (!project) return null;
+      const now = Date.now();
+      const copy: Project = { ...project, id: createId('p'), name: `${project.name} (copia)`, createdAt: now, updatedAt: now, exports: [] };
+      commit({ ...get().projects, [copy.id]: copy });
+      return copy;
     },
 
     removeExport: async (projectId, exportId) => {
@@ -77,7 +90,7 @@ export const useProjects = create<State>((set, get) => {
 
 /** Todo lo que un proyecto guarda en disco: material, exportaciones, música, LUT e imágenes propias. */
 function projectRefs({ media, exports, settings }: Project): string[] {
-  return [...media.map((m) => m.ref), ...exports.map((e) => e.ref), settings.music?.ref, settings.color.lut?.ref, ...settings.overlays.map((o) => o.ref)].filter((ref) => ref != null);
+  return [...media.map((m) => m.ref), ...exports.map((e) => e.ref), settings.music?.ref, settings.color.lut?.ref, settings.color.log?.own?.ref, ...settings.overlays.map((o) => o.ref), ...settings.voice.map((v) => v.ref)].filter((ref) => ref != null);
 }
 
 /** Archivos importados en un proyecto que nunca se llegó a crear, o que dejaron de usarse. */
@@ -108,5 +121,5 @@ export function useRecentExports(): { project: Project; record: ExportRecord }[]
 }
 
 export function projectBytes(project: Project): number {
-  return [...project.media, ...project.exports].reduce((sum, i) => sum + i.size, 0);
+  return [...project.media, ...project.exports, ...project.settings.voice].reduce((sum, i) => sum + i.size, 0);
 }

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { seconds } from '@/core/format';
 import { explain, roleName } from '@/core/story';
@@ -7,6 +7,7 @@ import type { Project } from '@/core/types';
 import { tick } from '@/ui/haptics';
 import { MediaThumb } from '@/ui/MediaThumb';
 import { Section } from '@/ui/Section';
+import { Strip } from '@/ui/Strip';
 import { Tap } from '@/ui/Tap';
 import { Text } from '@/ui/Text';
 import { color, space } from '@/ui/theme';
@@ -19,7 +20,7 @@ export function StoryStrip({ project, onOpen }: { project: Project; onOpen?: (in
   if (!clips.some((c) => c.note)) return null;
   return (
     <Section title="Por qué cada plano">
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.strip} contentContainerStyle={styles.row}>
+      <Strip gap={space.xs}>
         {clips.map((clip, i) => {
           const role = clip.note?.role;
           const opens = role != null && role !== clips[i - 1]?.note?.role;
@@ -47,7 +48,7 @@ export function StoryStrip({ project, onOpen }: { project: Project; onOpen?: (in
             </View>
           );
         })}
-      </ScrollView>
+      </Strip>
       {chosen?.note ? (
         <Text variant="small" tone="dim">
           Plano {clips.indexOf(chosen) + 1} · {seconds(chosen.duration)}. {explain(chosen.note)}
@@ -58,8 +59,6 @@ export function StoryStrip({ project, onOpen }: { project: Project; onOpen?: (in
 }
 
 const styles = StyleSheet.create({
-  strip: { flexGrow: 0, marginHorizontal: -space.gutter },
-  row: { gap: space.xs, paddingHorizontal: space.gutter },
   label: { height: 18, width: 50 },
   role: { position: 'absolute', width: 130, maxWidth: 130, fontSize: 12 },
   thumb: { width: 50, height: 66, borderRadius: 8, borderWidth: 2 },
