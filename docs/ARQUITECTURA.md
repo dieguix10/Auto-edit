@@ -130,9 +130,9 @@ La 3b va antes que la 4: todo lo demás se apoya en ese motor.
 
 | Parte | Comprobado | Sin comprobar |
 | --- | --- | --- |
-| Reglas y flujos | 92 pruebas, tipos y lint | |
+| Reglas y flujos | 94 pruebas, tipos y lint | |
 | Efectos, transiciones, letras y colores | Dibujados uno a uno con el compositor real y revisados. Coste por fotograma medido sin tarjeta gráfica | Rendimiento y batería en un móvil real |
-| Versión web | Recorridos completos en Chromium para Linux a 320 y 390 px, 720p y 1080p, con vídeos sintéticos y fotos reales animadas. Fotos JPEG, PNG, WebP, AVIF y HEIC, giradas y de 48 megapíxeles. Vídeos H.264 hasta 4K y HEVC de 8 y 10 bits, HDR y girado, convertidos sin perder fotogramas. Sincronía medida. Sin WebGL y sin decodificador de audio | Safari y iPhone reales, Chrome y Edge en Windows, vídeos reales, archivos largos |
+| Versión web | Recorridos completos en Chromium para Linux a 320 y 390 px, 720p y 1080p, con vídeos sintéticos y fotos reales animadas. Fotos JPEG, PNG, WebP, AVIF y HEIC, giradas y de 48 megapíxeles. Vídeos H.264 hasta 4K y HEVC de 8 y 10 bits, HDR y girado, convertidos sin perder fotogramas. Tres grabaciones originales de iPhone y iPad con HDR y Dolby Vision, leídas en Chromium. Sincronía medida. Sin WebGL y sin decodificador de audio | Safari y iPhone reales, Chrome y Edge en Windows, vídeos reales, archivos largos |
 | Música y efectos de sonido | Pulso, volumen, equilibrio de frecuencias, bucles y colocación, medidos | Escucharlos |
 | App de iOS | El paquete JavaScript y el proyecto nativo se generan | Abrirla en un iPhone o en Expo Go |
 | Motor Swift | Sintaxis, y tipos contra declaraciones escritas a mano | **Compilación con el SDK de Apple y ejecución** |

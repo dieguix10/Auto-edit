@@ -1,5 +1,6 @@
 import type { ImagePickerAsset } from 'expo-image-picker';
 
+import { note, noteError } from '@/core/diary';
 import { createId } from '@/core/id';
 import { exifDate } from '@/core/photo';
 import type { MediaItem } from '@/core/types';
@@ -39,7 +40,9 @@ export async function pickMedia(
   existing: MediaItem[],
   { onStart, onStep, onItem, onAdapt }: Listener,
 ): Promise<ImportReport | null> {
+  note(`Elegir ${want}`);
   const assets = await openLibrary(want);
+  note(assets ? `Llegan ${assets.length}: ${assets.map((a) => a.file?.type || a.type || 'sin tipo').join(', ')}` : 'No llega ningún archivo');
   if (!assets) return null;
 
   onStart(assets.length);
@@ -53,6 +56,7 @@ export async function pickMedia(
       onItem(item);
     } catch (error) {
       const reason = errorMessage(error);
+      noteError('No se añade', error);
       failed.set(reason, [...(failed.get(reason) ?? []), name]);
     }
     onStep(index + 1);
@@ -89,9 +93,18 @@ async function importAsset(asset: ImagePickerAsset, name: string, existing: Medi
     if (kind === 'video' && (engine.canAnalyze || !asset.duration)) {
       const uri = await resolveUri(stored.ref);
       if (!uri) throw new Error('no se ha podido copiar');
-      let info = await engine.probe(uri);
-      if (!info.playable && info.codec === 'hevc' && engine.adapt) {
-        const { capturedAt } = info;
+      // Si no se entiende ni la cabecera, quizá el móvil sí sepa reproducirlo: se intenta convertir antes de rendirse.
+      let info = await engine.probe(uri).catch((error) => {
+        if (!engine.adapt) throw error;
+        return error as Error;
+      });
+      if (!(info instanceof Error)) {
+        note(`Vídeo: ${info.detail ?? info.codec}, ${info.duration.toFixed(1)} s, ${Math.round(size / 1e6)} MB, sonido ${info.hasAudio}, se lee ${info.playable}`);
+        const long = validateCandidate({ name, kind, size: 0, duration: info.duration }, []);
+        if (long) throw new Error(describeRejection(long));
+      }
+      if ((info instanceof Error || !info.playable) && engine.adapt) {
+        const capturedAt = info instanceof Error ? null : info.capturedAt;
         const copy = await convert(uri, name, info, onAdapt);
         await deleteFile(stored.ref);
         stored = await importFile({ uri: copy, name });
@@ -101,6 +114,7 @@ async function importAsset(asset: ImagePickerAsset, name: string, existing: Medi
         if (size) item.originalSize = size;
         info = { ...(await engine.probe((await resolveUri(stored.ref))!)), capturedAt };
       }
+      if (info instanceof Error) throw info;
       if (!info.playable && engine.canAnalyze) {
         throw new Error(`este navegador no lee su formato (${info.detail ?? info.codec ?? 'desconocido'})`);
       }
@@ -119,7 +133,7 @@ async function importAsset(asset: ImagePickerAsset, name: string, existing: Medi
   }
 }
 
-async function convert(uri: string, name: string, info: ProbeResult, onAdapt: Listener['onAdapt']): Promise<string> {
+async function convert(uri: string, name: string, info: ProbeResult | Error, onAdapt: Listener['onAdapt']): Promise<string> {
   const task = new AbortController();
   const show = (fraction: number) => onAdapt({ name, fraction, skip: () => task.abort() });
   show(0);
@@ -127,8 +141,8 @@ async function convert(uri: string, name: string, info: ProbeResult, onAdapt: Li
     return await engine.adapt!(uri, { signal: task.signal, onProgress: show });
   } catch (error) {
     if (task.signal.aborted || (error instanceof EngineError && error.code === 'cancelled')) throw new Error('has saltado su conversión');
-    console.warn('Conversión', error);
-    throw new Error(`está en HEVC y no se ha podido convertir aquí (${info.detail ?? 'HEVC'}; ${errorMessage(error)})`);
+    if (info instanceof Error) throw info;
+    throw new Error(`no se puede leer ni convertir aquí (${info.detail ?? info.codec ?? 'formato desconocido'}; ${errorMessage(error)})`);
   } finally {
     onAdapt(null);
   }

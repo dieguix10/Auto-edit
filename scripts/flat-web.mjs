@@ -12,7 +12,7 @@ const build = await mkdtemp(path.join(tmpdir(), 'autocut-'));
 /** Hueco que ocupa la dirección en el código hasta que la página sabe dónde está. */
 const MARK = '/__AUTOCUT_BASE__';
 
-const { status } = spawnSync('npx', ['expo', 'export', '--platform', 'web', '--output-dir', build], {
+const { status } = spawnSync('npx', ['expo', 'export', '--platform', 'web', '--clear', '--output-dir', build], {
   cwd: root,
   stdio: 'inherit',
   shell: process.platform === 'win32',

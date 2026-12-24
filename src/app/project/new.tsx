@@ -16,8 +16,9 @@ import { useProjects } from '@/data/projects';
 import { engine } from '@/engine/engine';
 import { Adapting } from '@/features/media/Adapting';
 import { MaterialCell } from '@/features/media/MaterialCell';
-import type { Wanted } from '@/features/media/openLibrary';
+import { preparesVideos, type Wanted } from '@/features/media/openLibrary';
 import { pickMedia, type Adaptation } from '@/features/media/pickMedia';
+import { Trouble } from '@/features/media/Trouble';
 import { useCover, type Coverable } from '@/features/media/useCover';
 import { errorMessage } from '@/engine/types';
 import { Button } from '@/ui/Button';
@@ -61,6 +62,8 @@ export default function NewProject() {
     return engine.canCompose ? first : basicOnly(first);
   });
   const [importing, setImporting] = useState<{ total: number; done: number } | null>(null);
+  /** 'waiting': iOS está preparando lo elegido. 'missed': se ha rendido sin decir nada. */
+  const [handover, setHandover] = useState<'waiting' | 'missed' | null>(null);
   const [adapting, setAdapting] = useState<Adaptation | null>(null);
   const [problems, setProblems] = useState<{ count: number; lines: string[] } | null>(null);
 
@@ -93,15 +96,24 @@ export default function NewProject() {
   const usual: Wanted = start?.id === 'photos' ? 'photos' : 'all';
   const add = async (want: Wanted) => {
     setProblems(null);
+    const asked = Date.now();
+    const slow = preparesVideos && want !== 'photos';
+    setHandover(slow ? 'waiting' : null);
     try {
       const report = await pickMedia(want, media, {
-        onStart: (total) => setImporting({ total, done: 0 }),
+        onStart: (total) => {
+          setHandover(null);
+          setImporting({ total, done: 0 });
+        },
         onStep: (done) => setImporting((s) => s && { ...s, done }),
         onItem: (item) => setMedia((list) => [...list, item]),
         onAdapt: setAdapting,
       });
+      // Quien solo se arrepiente cierra enseguida; quien ha elegido un vídeo tarda más.
+      if (!report) setHandover(slow && Date.now() - asked > 5000 ? 'missed' : null);
       if (report?.rejected) setProblems({ count: report.rejected, lines: report.problems });
     } catch (error) {
+      setHandover(null);
       setProblems({ count: 1, lines: [errorMessage(error)] });
     } finally {
       setImporting(null);
@@ -183,11 +195,17 @@ export default function NewProject() {
             ))}
           </View>
         )}
-        {problems ? (
-          <Notice kind="error" title={problems.count === 1 ? 'Un archivo no se ha añadido' : `${problems.count} archivos no se han añadido`}>
-            {problems.lines.join('\n')}
+        {handover === 'waiting' ? (
+          <Notice title="Esperando a que el iPhone entregue el vídeo">
+            Los que grabas con la cámara los prepara antes de dárselos a AutoCut. Si es largo o en 4K puede tardar un minuto o más: no cambies de app.
+          </Notice>
+        ) : handover === 'missed' ? (
+          <Notice title="No ha llegado ningún vídeo">
+            Si habías elegido uno, el iPhone no ha podido prepararlo. Suele pasar cuando está en iCloud o queda poco espacio. Ábrelo antes en Fotos hasta que se vea nítido y vuelve a probar. Si sigue
+            igual, en Fotos toca Compartir › Guardar en Archivos y elígelo aquí desde Archivos.
           </Notice>
         ) : null}
+        {problems ? <Trouble {...problems} /> : null}
       </Section>
 
       <Section title="Formato de salida">

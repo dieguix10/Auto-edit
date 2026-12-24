@@ -25,7 +25,7 @@ export function Adapting({ name, fraction, skip }: Adaptation) {
         <View style={[styles.fill, { width: `${percent}%` }]} />
       </View>
       <Text variant="small" tone="faint">
-        Está en HEVC y este navegador no lo lee. Se convierte aquí, sin subirlo a ningún sitio. Puede tardar varios minutos: no cambies de app.
+        Este navegador no lo lee tal cual. Se convierte aquí, sin subirlo a ningún sitio. Suele tardar lo que dura el vídeo: no cambies de app.
       </Text>
       <Button label="Saltar este vídeo" kind="secondary" onPress={skip} />
     </View>

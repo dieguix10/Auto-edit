@@ -1,5 +1,7 @@
 import { VideoSampleSink, type InputVideoTrack } from 'mediabunny';
 
+import { note, noteError } from '@/core/diary';
+
 import { adapt } from './web/adapt';
 import { analyze } from './web/analyze';
 import { canColor } from './web/painter';
@@ -14,42 +16,46 @@ const LIMITATION = 'Este navegador no incluye WebCodecs. Usa una versión recien
 /** Un vídeo del móvil se abre en menos de un segundo. Si no responde, suele estar en la nube y no en el móvil. */
 const PATIENCE = 30_000;
 
-function late<T>(ms: number, result: () => T): Promise<T> {
-  return new Promise((resolve, reject) =>
-    setTimeout(() => {
+/** Espera un resultado con un tope. Si se pasa, decide `onLate`. */
+function within<T>(ms: number, work: Promise<T>, onLate: () => T): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
       try {
-        resolve(result());
+        resolve(onLate());
       } catch (error) {
         reject(error);
       }
-    }, ms),
-  );
+    }, ms);
+    work.then(resolve, reject).finally(() => clearTimeout(timer));
+  });
 }
 
 /** Que el navegador diga que puede no basta: hay móviles que aceptan el formato y luego fallan con el primer fotograma. */
 async function reads(track: InputVideoTrack): Promise<boolean> {
-  if (!(await track.canDecode())) return false;
+  if (!(await track.canDecode())) {
+    note('El navegador dice que no lee este formato');
+    return false;
+  }
   const first = new VideoSampleSink(track).getSample(await track.getFirstTimestamp()).then(
     (sample) => {
       sample?.close();
       return true;
     },
     (error) => {
-      console.warn('Primer fotograma', error);
+      noteError('Primer fotograma', error);
       return false;
     },
   );
-  // Ante la duda, adelante: un móvil ocupado puede tardar.
-  return Promise.race([first, late(8000, () => true)]);
+  return within(8000, first, () => {
+    note('El primer fotograma no llega');
+    return false;
+  });
 }
 
 function probe(uri: string): Promise<ProbeResult> {
-  return Promise.race([
-    inspect(uri),
-    late<ProbeResult>(PATIENCE, () => {
-      throw new EngineError('unreadable', 'el móvil no termina de entregarlo. Si está en la nube, descárgalo antes en la galería');
-    }),
-  ]);
+  return within(PATIENCE, inspect(uri), () => {
+    throw new EngineError('unreadable', 'el móvil no termina de entregarlo. Si está en la nube, descárgalo antes en la galería');
+  });
 }
 
 async function inspect(uri: string): Promise<ProbeResult> {
@@ -72,6 +78,7 @@ async function inspect(uri: string): Promise<ProbeResult> {
       detail: `${(await track.getCodecParameterString().catch(() => null)) ?? 'formato desconocido'}, ${width} × ${height}`,
     };
   } catch (error) {
+    noteError('Abrir', error);
     if (error instanceof EngineError) throw error;
     if ((error as DOMException)?.name === 'NotReadableError') {
       throw new EngineError('unreadable', 'el móvil no ha dejado leerlo. Si está en la nube, descárgalo antes en la galería');

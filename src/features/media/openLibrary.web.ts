@@ -9,6 +9,12 @@ const PHOTO = /\.(jpe?g|png|webp|heic|heif|gif|avif|bmp|tiff?)$/i;
 const ACCEPT: Record<Wanted, string> = { all: 'video/*,image/*', photos: 'image/*', videos: 'video/*' };
 
 /**
+ * iOS convierte los vídeos de la cámara antes de entregarlos, y hasta que acaba la página no sabe nada.
+ * Si no lo consigue, avisa igual que si se hubiera cancelado. En los dos casos hay que explicarlo.
+ */
+export const preparesVideos = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+
+/**
  * Selector del navegador. No usa el de expo-image-picker porque ese abre todos los vídeos a la vez
  * en etiquetas <video> y espera sin límite; en un móvil puede no responder nunca.
  * Aquí no se abre nada: las medidas las leen después el motor y `readPhoto`, archivo por archivo.
