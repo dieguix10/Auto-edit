@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { DEFAULT_COLOR, isColorChanged, KEEP_HUES, LOOK_ORDER, LOOKS, parseCube } from '@/core/color';
-import type { ColorSettings, MediaItem } from '@/core/types';
+import { LOG_LUT_ORDER, LOG_LUTS, logMedia } from '@/core/log';
+import type { ColorSettings, LogLutId, MediaItem } from '@/core/types';
 import { importFile } from '@/data/mediaStore';
 import { openFile } from '@/data/openFile';
 import { engine } from '@/engine/engine';
@@ -10,6 +11,7 @@ import { errorMessage } from '@/engine/types';
 import { Button, IconButton } from '@/ui/Button';
 import { Field } from '@/ui/Field';
 import { Notice } from '@/ui/Notice';
+import { Segmented } from '@/ui/Segmented';
 import { signed, Slider } from '@/ui/Slider';
 import { Swatches } from '@/ui/Swatches';
 import { Text } from '@/ui/Text';
@@ -17,9 +19,10 @@ import { color as palette, radius, space } from '@/ui/theme';
 
 import { SampleStrip } from './SampleStrip';
 import type { PanelProps } from './types';
-import { useSamples, type Variants } from './useSamples';
+import { useSamples, type Still, type Variants } from './useSamples';
 
-const VARIANTS: Variants = LOOK_ORDER.map((look) => [look, { color: { look } }]);
+const LOOK_VARIANTS: Variants = LOOK_ORDER.map((look) => [look, { color: { look } }]);
+const LOG_VARIANTS: Variants = [['none', {}], ...LOG_LUT_ORDER.map((id): Variants[number] => [id, { color: { log: { id, amount: 1 } } }])];
 
 const FINE: { key: 'exposure' | 'contrast' | 'shadows' | 'highlights' | 'saturation' | 'warmth'; label: string }[] = [
   { key: 'exposure', label: 'Exposición' },
@@ -30,10 +33,15 @@ const FINE: { key: 'exposure' | 'contrast' | 'shadows' | 'highlights' | 'saturat
   { key: 'warmth', label: 'Temperatura' },
 ];
 
-export function ColorPanel({ settings, set, drag, begin, sample }: PanelProps & { sample: { media: MediaItem | undefined; time: number } }) {
+export function ColorPanel({ settings, set, drag, begin, sample, media }: PanelProps & { sample: Still; media: MediaItem[] }) {
   const { color } = settings;
+  const [side, setSide] = useState<'look' | 'log'>(color.log ? 'log' : 'look');
   const [error, setError] = useState<string | null>(null);
-  const samples = useSamples(sample.media, sample.time, VARIANTS);
+  const inLog = logMedia(media);
+  const videos = media.filter((m) => m.kind === 'video');
+  const footage = sample.media?.kind === 'video' ? sample.media : videos[0];
+  const samples = useSamples(side === 'look' ? sample.media : undefined, sample.time, LOOK_VARIANTS, sample.log);
+  const logSamples = useSamples(side === 'log' ? footage : undefined, footage === sample.media ? sample.time : (footage?.duration ?? 0) / 2, LOG_VARIANTS);
   const patch = (p: Partial<ColorSettings>) => ({ color: { ...color, ...p } });
 
   const importLut = async () => {
@@ -52,16 +60,60 @@ export function ColorPanel({ settings, set, drag, begin, sample }: PanelProps & 
   if (!engine.canColor) return <Notice>Este navegador no da acceso a la tarjeta gráfica, y el color la necesita. El resto de la app funciona igual.</Notice>;
   return (
     <View style={{ gap: space.l }}>
-      <SampleStrip
-        label="Aspecto"
-        value={color.look}
-        samples={samples}
-        onChange={(look) => set(patch({ look, ...(color.look === 'natural' && !color.lut ? { amount: 1 } : null) }))}
-        options={LOOK_ORDER.map((value) => ({ value, name: LOOKS[value].name }))}
-      />
-      {color.look !== 'natural' || color.lut ? (
-        <Slider label="Intensidad" value={color.amount} min={0} max={1} origin={1} onBegin={begin} onChange={(amount) => drag(patch({ amount }))} />
+      {videos.length > 0 ? (
+        <Segmented
+          label="Tipo de color"
+          value={side}
+          onChange={setSide}
+          options={[
+            { value: 'look', label: 'Aspectos' },
+            { value: 'log', label: 'LUT Apple Log' },
+          ]}
+        />
       ) : null}
+      {side === 'log' ? (
+        <>
+          <SampleStrip<LogLutId | 'none'>
+            label="LUT de Apple Log"
+            value={color.log?.id ?? 'none'}
+            samples={logSamples}
+            // Las que ya traen un color propio sustituyen al aspecto: juntos no se parecerían a la muestra.
+            onChange={(id) => set(patch(id === 'none' ? { log: null } : { log: { id, amount: color.log?.amount ?? 1 }, ...(id === 'natural' ? null : { look: 'natural' }) }))}
+            options={[{ value: 'none', name: 'Ninguna' }, ...LOG_LUT_ORDER.map((value) => ({ value, name: LOG_LUTS[value].name }))]}
+          />
+          {color.log && color.log.id !== 'natural' ? (
+            <Slider
+              label="Fuerza de la LUT"
+              value={color.log.amount}
+              min={0}
+              max={1}
+              origin={1}
+              onBegin={begin}
+              onChange={(amount) => color.log && drag(patch({ log: { ...color.log, amount } }))}
+            />
+          ) : null}
+          <Text variant="small" tone="faint">
+            {!color.log
+              ? 'Solo para vídeos grabados en Apple Log, los que se ven grises y apagados. A un vídeo normal lo estropean.'
+              : inLog.size < videos.length
+                ? `Se aplica a ${inLog.size} de ${videos.length} vídeos. En el editor, la pestaña Clip permite cambiarlo.`
+                : 'Exposición y Temperatura actúan antes de la LUT, donde todavía se conservan las luces y las sombras.'}
+          </Text>
+        </>
+      ) : (
+        <>
+          <SampleStrip
+            label="Aspecto"
+            value={color.look}
+            samples={samples}
+            onChange={(look) => set(patch({ look, ...(color.look === 'natural' && !color.lut ? { amount: 1 } : null) }))}
+            options={LOOK_ORDER.map((value) => ({ value, name: LOOKS[value].name }))}
+          />
+          {color.look !== 'natural' || color.lut ? (
+            <Slider label="Intensidad" value={color.amount} min={0} max={1} origin={1} onBegin={begin} onChange={(amount) => drag(patch({ amount }))} />
+          ) : null}
+        </>
+      )}
       <Slider label="Igualar la luz y el tono entre tomas" value={color.match} min={0} max={1} origin={0.5} onBegin={begin} onChange={(match) => drag(patch({ match }))} />
       <Field label="Dejar un solo color" note={color.keep == null ? undefined : 'El resto queda en blanco y negro.'}>
         <Swatches label="Dejar un solo color" none="Todos los colores" options={KEEP_HUES.map((k) => ({ value: k.hue, name: k.name, color: k.color }))} value={color.keep} onChange={(keep) => set(patch({ keep }))} />
@@ -88,7 +140,7 @@ export function ColorPanel({ settings, set, drag, begin, sample }: PanelProps & 
         <Button label="Importar una LUT (.cube)" icon="file" kind="secondary" onPress={importLut} />
       )}
       {error ? <Notice kind="error">{error}</Notice> : null}
-      {isColorChanged(color) ? <Button label="Quitar todo el color" kind="plain" onPress={() => set({ color: DEFAULT_COLOR })} /> : null}
+      {isColorChanged(color) ? <Button label="Quitar todo el color" kind="plain" onPress={() => set({ color: { ...DEFAULT_COLOR, log: null } })} /> : null}
     </View>
   );
 }

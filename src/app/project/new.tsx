@@ -125,9 +125,14 @@ export default function NewProject() {
     void deleteFile(item.ref);
   };
 
+  const inLog = engine.canCompose && media.some((m) => m.log);
+
   const next = () => {
     draft.current.kept = true;
-    const project = create(name.trim() || placeholder, settings, media);
+    const { color: tone } = settings;
+    // Se convierte y nada más; el color sigue siendo el del estilo.
+    const chosen: EditSettings = inLog && tone.log === undefined ? { ...settings, color: { ...tone, log: { id: 'natural', amount: 1 } } } : settings;
+    const project = create(name.trim() || placeholder, chosen, media);
     if (manual) update(project.id, { timeline: layOut(media) });
     router.replace(manual ? `/project/${project.id}/editor` : `/project/${project.id}/auto`);
   };
@@ -195,6 +200,7 @@ export default function NewProject() {
             ))}
           </View>
         )}
+        {inLog ? <Notice title="Grabado en Apple Log">Se le pondrá la LUT «Natural» para que no se vea gris. En Color puedes elegir entre nueve.</Notice> : null}
         {handover === 'waiting' ? (
           <Notice title="Esperando a que el iPhone entregue el vídeo">
             Los que grabas con la cámara los prepara antes de dárselos a AutoCut. Si es largo o en 4K puede tardar un minuto o más: no cambies de app.

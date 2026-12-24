@@ -5,12 +5,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { preciseClock, seconds } from '@/core/format';
 import { createId } from '@/core/id';
+import { logMedia, lutOf, setLogMedia } from '@/core/log';
 import { aspectOf } from '@/core/output';
 import { alignToBeat } from '@/core/planner';
 import { itemSpan } from '@/core/scene';
 import { canSplit, clipOffsets, locate, moveClip, removeClip, splitAt, totalDuration, trimClip } from '@/core/timeline';
 import type { Clip, OverlayItem, Project } from '@/core/types';
-import { useProject } from '@/data/projects';
+import { useProject, useProjects } from '@/data/projects';
 import { engine } from '@/engine/engine';
 import { ClipPanel } from '@/features/editor/ClipPanel';
 import { LayersPanel } from '@/features/editor/LayersPanel';
@@ -127,7 +128,12 @@ function Editor({ project }: { project: Project }) {
   const inner = width - space.gutter * 2;
   const onClips = tab === 'cut' || tab === 'clip';
   const panel = { settings, set: history.applySettings, drag: history.previewSettings, begin: history.checkpoint };
-  const sample = { media: media ?? project.media[0], time: clip ? clip.start + clip.duration / 2 : 0 };
+  const logSwitch =
+    settings.color.log && media?.kind === 'video'
+      ? { on: logMedia(project.media).has(media.id), onChange: (on: boolean) => useProjects.getState().update(project.id, { media: setLogMedia(project.media, media.id, on) }) }
+      : undefined;
+  const still = media ?? project.media[0];
+  const sample = { media: still, time: clip ? clip.start + clip.duration / 2 : 0, log: lutOf(still, project.media, settings.color) };
   const pauseAll = () => player.current?.pause();
   const { overlays } = settings;
   const shown = overlays.filter((o) => {
@@ -270,7 +276,7 @@ function Editor({ project }: { project: Project }) {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          {tab === 'clip' && clip && media ? <ClipPanel key={clip.id} clip={clip} clips={clips} media={media} settings={settings} history={history} /> : null}
+          {tab === 'clip' && clip && media ? <ClipPanel key={clip.id} clip={clip} clips={clips} media={media} settings={settings} history={history} log={logSwitch} /> : null}
           {tab === 'music' ? (
             <>
               <MusicPanel {...panel} onListen={pauseAll} />
@@ -283,7 +289,7 @@ function Editor({ project }: { project: Project }) {
               ) : null}
             </>
           ) : null}
-          {tab === 'color' ? <ColorPanel {...panel} sample={sample} /> : null}
+          {tab === 'color' ? <ColorPanel {...panel} sample={sample} media={project.media} /> : null}
           {tab === 'effects' ? <EffectsPanel {...panel} sample={sample} /> : null}
           {tab === 'sound' ? <SoundPanel {...panel} onListen={pauseAll} /> : null}
           {tab === 'layers' ? (

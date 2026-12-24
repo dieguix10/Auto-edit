@@ -32,7 +32,7 @@ export const FEATURES: Feature[] = [
   { id: 'sound', name: 'Efectos de sonido y ambientes', kind: 'edit', status: 'ready', phase: 3, web: true, detail: 'Barridos, golpes y subidas que se colocan solos, y seis ambientes. Están sintetizados, no grabados.' },
   { id: 'effects', name: 'Efectos, partículas y marcos', kind: 'edit', status: 'ready', phase: 3, web: true, detail: 'Ocho tipos de partículas, siete marcos, siete efectos para todo el vídeo y siete por clip.' },
   { id: 'layers', name: 'Textos, emojis, dibujos e imágenes', kind: 'edit', status: 'ready', phase: 3, web: true, detail: 'Se arrastran sobre el vídeo. No siguen a lo que se mueve en la imagen.' },
-  { id: 'color', name: 'Color y LUT', kind: 'edit', status: 'ready', phase: 2, web: true, detail: 'Dieciséis aspectos, ajustes finos, un solo color y archivos .cube.' },
+  { id: 'color', name: 'Color y LUT', kind: 'edit', status: 'ready', phase: 2, web: true, detail: 'Dieciséis aspectos, nueve LUT para Apple Log, ajustes finos, un solo color y archivos .cube.' },
   { id: 'titles', name: 'Títulos y textos', kind: 'edit', status: 'ready', phase: 2, web: true, detail: 'Diez estilos de letra y cinco animaciones.' },
   { id: 'transitions', name: 'Transiciones', kind: 'edit', status: 'ready', phase: 2, web: true, detail: 'Diez tipos, o variadas según lo fuerte que sea cada corte.' },
   { id: 'speed', name: 'Velocidad, volumen y encuadre', kind: 'edit', status: 'ready', phase: 2, web: true, detail: 'Clip a clip, con cámara lenta progresiva. Al cambiar la velocidad también cambia el tono del sonido.' },

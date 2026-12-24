@@ -1,9 +1,11 @@
 import { VideoSampleSink, type InputVideoTrack } from 'mediabunny';
 
 import { note, noteError } from '@/core/diary';
+import { isAppleLog } from '@/core/log';
 
 import { adapt } from './web/adapt';
 import { analyze } from './web/analyze';
+import { measureLogCast } from './web/logCast';
 import { canColor } from './web/painter';
 import { render } from './web/render';
 import { readMusic } from './web/sound';
@@ -65,6 +67,7 @@ async function inspect(uri: string): Promise<ProbeResult> {
     if (!track) throw new EngineError('unreadable', 'El archivo no contiene vídeo.');
     const tags = await input.getMetadataTags().catch(() => null);
     const [width, height] = [await track.getDisplayWidth(), await track.getDisplayHeight()];
+    const log = isAppleLog(await track.getColorSpace().catch(() => null));
     const date = tags?.creationTime ?? tags?.date ?? null;
     return {
       duration: await input.computeDuration(),
@@ -75,6 +78,7 @@ async function inspect(uri: string): Promise<ProbeResult> {
       capturedAt: date && date.getFullYear() > 1990 ? date.getTime() : null,
       playable: supported ? await reads(track) : false,
       codec: await track.getCodec(),
+      ...(log ? { log, logCast: supported ? await measureLogCast() : 0 } : null),
       detail: `${(await track.getCodecParameterString().catch(() => null)) ?? 'formato desconocido'}, ${width} × ${height}`,
     };
   } catch (error) {

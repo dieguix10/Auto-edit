@@ -165,8 +165,8 @@ export function resolveGrade(color: ColorSettings): Grade {
 
 /** `match` no cuenta: iguala tomas, no es un color elegido. */
 export function isColorChanged(color: ColorSettings): boolean {
-  const { look, exposure, contrast, saturation, warmth, shadows, highlights, detail, vignette, grain, keep, lut } = color;
-  return look !== 'natural' || lut != null || keep != null || [exposure, contrast, saturation, warmth, shadows, highlights, detail, vignette, grain].some((v) => v !== 0);
+  const { look, exposure, contrast, saturation, warmth, shadows, highlights, detail, vignette, grain, keep, lut, log } = color;
+  return look !== 'natural' || lut != null || log != null || keep != null || [exposure, contrast, saturation, warmth, shadows, highlights, detail, vignette, grain].some((v) => v !== 0);
 }
 
 export interface Lut {

@@ -16,6 +16,7 @@ import { Field } from '@/ui/Field';
 import { Segmented } from '@/ui/Segmented';
 import { Slider } from '@/ui/Slider';
 import { Text } from '@/ui/Text';
+import { Toggle } from '@/ui/Toggle';
 import { color, font, radius, space } from '@/ui/theme';
 
 import type { useTimelineHistory } from './useTimelineHistory';
@@ -39,10 +40,12 @@ interface Props {
   media: MediaItem;
   settings: EditSettings;
   history: ReturnType<typeof useTimelineHistory>;
+  /** Si a este archivo se le aplica la LUT de Log. Ausente cuando no hay ninguna elegida. */
+  log?: { on: boolean; onChange: (on: boolean) => void };
 }
 
 /** Ajustes del clip elegido: efecto, velocidad, encuadre, cómo entra, sonido y texto. */
-export function ClipPanel({ clip, clips, media, settings, history }: Props) {
+export function ClipPanel({ clip, clips, media, settings, history, log }: Props) {
   const [noMore, setNoMore] = useState(false);
   const first = clips[0]?.id === clip.id;
   const framing = clip.framing ?? CENTER;
@@ -77,6 +80,7 @@ export function ClipPanel({ clip, clips, media, settings, history }: Props) {
           {explain(clip.note)}
         </Text>
       ) : null}
+      {log ? <Toggle label="Grabado en Apple Log" detail="Le aplica la LUT. Vale para todos los planos de este vídeo." value={log.on} onChange={log.onChange} /> : null}
       <Field label="Efecto">
         <Chips<ClipEffect | typeof NONE>
           label="Efecto del clip"

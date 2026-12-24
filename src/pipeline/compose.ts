@@ -1,4 +1,5 @@
 import { resolveGrade, type Lut } from '@/core/color';
+import { logMark, logMedia, logStage } from '@/core/log';
 import { matchGains } from '@/core/match';
 import { beatTimes } from '@/core/music';
 import { aspectOf } from '@/core/output';
@@ -32,7 +33,8 @@ export async function composeMontage(clips: Clip[], media: MediaItem[], settings
   ]);
   const byId = new Map(media.map((m) => [m.id, m]));
   const edges = clipEdges(clips, transitionsOf(clips, settings), settings.transitions);
-  const gains = matchGains(clips, media, color.match);
+  const inLog = color.log ? logMedia(media) : new Set<string>();
+  const gains = matchGains(clips, media, color.match, inLog);
   const shots = clips.map((clip, i): Shot => {
     const item = byId.get(clip.mediaId);
     const photo = item?.kind === 'photo';
@@ -49,6 +51,7 @@ export async function composeMontage(clips: Clip[], media: MediaItem[], settings
       text: clip.text?.trim() || null,
       effect: clip.effect ?? null,
       gain: gains[i],
+      log: item && inLog.has(item.id) ? logMark(item) : 0,
       date: item?.capturedAt ?? null,
       ...edges[i],
     };
@@ -66,6 +69,7 @@ export async function composeMontage(clips: Clip[], media: MediaItem[], settings
     images,
     grade: resolveGrade(color),
     lut: table ? { table, amount: color.amount } : null,
+    log: logStage(color, shots.map((s) => s.log ?? 0)),
     music: music && musicUri ? { uri: musicUri, start: music.start, duration: music.duration, volume: music.volume } : null,
     duck: music && settings.duck ? duckCurve(shots.map((s, i) => ({ ...s, profile: byId.get(clips[i].mediaId)?.sound }))) : null,
     cues: placeSounds({ clips, offsets: clipOffsets(clips), edges, design, hasTitle: title != null }),

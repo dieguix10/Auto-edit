@@ -1,5 +1,6 @@
 import { DEFAULT_COLOR, resolveGrade } from '@/core/color';
 import { NO_EFFECTS } from '@/core/effects';
+import { logStage } from '@/core/log';
 import { plainScene, type Scene } from '@/core/scene';
 import type { ColorSettings, EffectSettings, TitleSettings } from '@/core/types';
 
@@ -28,6 +29,12 @@ async function open(image: string, aspect: number) {
 
 type Size = { width: number; height: number };
 
+/** Imagen en Apple Log: la LUT que lleva puesta, si una variante no dice otra, y su `logMark`. */
+export interface Developed {
+  log?: ColorSettings['log'];
+  mark?: number;
+}
+
 /** Compilar el sombreador cuesta mucho más que dibujar: se guarda el pintor mientras sigan llegando encargos. */
 let ready: { key: string; painter: Painter; overlay: Overlay; idle: ReturnType<typeof setTimeout> | undefined } | null = null;
 
@@ -48,7 +55,7 @@ function borrow({ width, height }: Size) {
 }
 
 /** Pinta variantes sobre una misma imagen con el compositor de verdad: la muestra es el resultado, no un dibujo. */
-async function paint(image: string, size: Size, variants: [string, Variant][]): Promise<Record<string, string> | null> {
+async function paint(image: string, size: Size, variants: [string, Variant][], { log: chosen = null, mark = 1 }: Developed): Promise<Record<string, string> | null> {
   const { main, scene } = await open(image, size.width / size.height);
   if (variants.some(([, v]) => v.title)) await loadOverlayFonts();
   const tools = borrow(size);
@@ -60,8 +67,9 @@ async function paint(image: string, size: Size, variants: [string, Variant][]): 
     for (const [id, { color, effects: over, title = null }] of variants) {
       const effects = { ...NO_EFFECTS, ...over };
       const montage = { title, overlays: [], effects, shots: [{ date: null }], beat: null } as unknown as Montage;
-      const now: Scene = { ...scene, warp: { ...scene.warp, glow: effects.glow }, title: title && { age: 9, left: 9 } };
-      painter.setLook({ grade: resolveGrade({ ...DEFAULT_COLOR, ...color }), lut: null, effects, fit: 'fill' });
+      const log = logStage({ log: color?.log === undefined ? chosen : color.log, exposure: 0, warmth: 0 }, [mark]);
+      const now: Scene = { ...scene, layer: { ...scene.layer, log: log ? mark : 0 }, warp: { ...scene.warp, glow: effects.glow }, title: title && { age: 9, left: 9 } };
+      painter.setLook({ grade: resolveGrade({ ...DEFAULT_COLOR, ...color }), lut: null, log, effects, fit: 'fill' });
       painter.draw({ scene: now, main, under: null, overlay: overlay.draw(now, montage, time), time });
       out[id] = painter.canvas.toDataURL('image/jpeg', 0.82);
       // Un respiro entre muestras para no congelar el desplazamiento.
@@ -75,8 +83,8 @@ async function paint(image: string, size: Size, variants: [string, Variant][]): 
 
 // De una en una: el móvil admite pocos contextos gráficos a la vez.
 let last: Promise<unknown> = Promise.resolve();
-export function paintSamples(image: string, size: Size, variants: [string, Variant][]): Promise<Record<string, string> | null> {
-  const next = last.then(() => paint(image, size, variants));
+export function paintSamples(image: string, size: Size, variants: [string, Variant][], developed: Developed = {}): Promise<Record<string, string> | null> {
+  const next = last.then(() => paint(image, size, variants, developed));
   last = next.catch(() => {});
   return next;
 }

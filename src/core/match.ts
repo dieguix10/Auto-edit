@@ -1,3 +1,4 @@
+import { seen } from './log';
 import type { Clip, MediaItem } from './types';
 
 type Rgb = [number, number, number];
@@ -16,8 +17,13 @@ function averageOf(media: MediaItem | undefined, clip: Clip): Rgb | null {
  * Ganancia por canal para que tomas grabadas con distinta luz parezcan del mismo sitio.
  * Se acerca a la toma mediana del montaje, sin pasarse: una escena de noche tiene que seguir siéndolo.
  */
-export function matchGains(clips: Clip[], media: MediaItem[], amount: number): (Rgb | null)[] {
-  const averages = clips.map((c) => averageOf(media.find((m) => m.id === c.mediaId), c));
+export function matchGains(clips: Clip[], media: MediaItem[], amount: number, inLog?: Set<string>): (Rgb | null)[] {
+  const averages = clips.map((c) => {
+    const item = media.find((m) => m.id === c.mediaId);
+    const average = averageOf(item, c);
+    // Lo grabado en Log se midió gris: se compara como se va a ver.
+    return average && inLog?.has(c.mediaId) ? seen(average, item?.logCast) : average;
+  });
   const known = averages.filter((a) => a != null);
   if (amount <= 0 || known.length < 2) return clips.map(() => null);
   const luma = (c: Rgb) => c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722;

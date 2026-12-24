@@ -35,8 +35,8 @@ export const usePresets = create<State>((set, get) => {
     },
     save: (name, settings) => {
       // La música, la LUT y las imágenes importadas son archivos de ese proyecto: no viajan con el estilo.
-      // Del título se conserva la letra, no el texto.
-      const own = { ...settings, title: settings.title && { ...settings.title, text: '' }, overlays: settings.overlays.filter((o) => !o.ref), autoStyle: false, music: settings.music?.ref ? null : settings.music, color: { ...settings.color, lut: null }, seed: 0 };
+      // Tampoco la de Log, que depende de cómo se grabó. Del título se conserva la letra, no el texto.
+      const own = { ...settings, title: settings.title && { ...settings.title, text: '' }, overlays: settings.overlays.filter((o) => !o.ref), autoStyle: false, music: settings.music?.ref ? null : settings.music, color: { ...settings.color, lut: null, log: undefined }, seed: 0 };
       commit([{ id: createId('s'), name, settings: own }, ...get().presets]);
     },
     remove: (id) => commit(get().presets.filter((p) => p.id !== id)),

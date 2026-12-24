@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { View } from 'react-native';
 
 import { AMOUNT_ORDER, AMOUNTS, ATMOSPHERE_ORDER, ATMOSPHERES, FRAME_ORDER, FRAMES, hasEffects, NO_EFFECTS } from '@/core/effects';
-import type { AtmosphereId, EffectSettings, FrameId, MediaItem } from '@/core/types';
+import type { AtmosphereId, EffectSettings, FrameId } from '@/core/types';
 import { engine } from '@/engine/engine';
 import { Button } from '@/ui/Button';
 import { Field } from '@/ui/Field';
@@ -12,7 +12,7 @@ import { space } from '@/ui/theme';
 
 import { SampleStrip } from './SampleStrip';
 import type { PanelProps } from './types';
-import { useSamples, type Variants } from './useSamples';
+import { useSamples, type Still, type Variants } from './useSamples';
 
 const NONE = 'none';
 const VARIANTS: Variants = [
@@ -22,9 +22,9 @@ const VARIANTS: Variants = [
 ];
 
 /** Efectos de todo el vídeo: marcos, partículas y luz. */
-export function EffectsPanel({ settings, set, drag, begin, sample }: PanelProps & { sample: { media: MediaItem | undefined; time: number } }) {
+export function EffectsPanel({ settings, set, drag, begin, sample }: PanelProps & { sample: Still }) {
   const { effects, music } = settings;
-  const samples = useSamples(sample.media, sample.time, VARIANTS);
+  const samples = useSamples(sample.media, sample.time, VARIANTS, sample.log);
   const air = useMemo(() => samples && Object.fromEntries([[NONE, samples[NONE]], ...ATMOSPHERE_ORDER.map((id) => [id, samples[`air-${id}`]])]), [samples]);
   const patch = (p: Partial<EffectSettings>) => ({ effects: { ...effects, ...p } });
 

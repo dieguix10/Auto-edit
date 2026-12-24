@@ -21,10 +21,11 @@ precision highp sampler3D;
 in vec2 uv;
 out vec4 color;
 uniform sampler2D uMain, uUnder, uText, uHalo;
-uniform sampler3D uLut;
+uniform sampler3D uLut, uLogLut, uUnderLogLut;
 uniform vec4 uRect, uUnderRect, uBack, uUnderBack, uBend;
 uniform vec2 uInset, uUnderInset, uSize, uShift, uSmear;
 uniform vec3 uGain, uUnderGain, uShadows, uHighlights;
+uniform float uLog, uUnderLog;
 uniform float uMix, uSlide, uBlack, uWhite, uHasText, uLutSize, uLutAmount, uTime, uSeconds;
 uniform float uHaloPass, uDefocus, uGlitch, uLeakCut, uGlow, uMono, uMirror, uBackBlur;
 uniform float uExposure, uContrast, uSaturation, uWarmth, uFade, uVignette, uGrain, uLift, uShine, uDetail, uKeep;
@@ -50,8 +51,9 @@ vec3 rgb2hsv(vec3 c) {
 
 // --- de dónde sale cada punto ---
 
+float speck;
+
 vec3 backdrop(sampler2D tex, vec4 back, vec2 p) {
-  if (uBackBlur < 0.5) return vec3(0.0);
   float lod = max(0.0, log2(float(textureSize(tex, 0).y) / 22.0));
   vec3 sum = vec3(0.0);
   for (int k = 0; k < 9; k++) {
@@ -59,19 +61,24 @@ vec3 backdrop(sampler2D tex, vec4 back, vec2 p) {
     vec2 o = vec2(cos(a), sin(a)) * sqrt(float(k) / 9.0) * 0.07;
     sum += textureLod(tex, back.xy + clamp(p + o, 0.0, 1.0) * back.zw, lod).rgb;
   }
-  return sum / 9.0 * 0.52;
+  return sum / 9.0;
 }
 
-vec3 layer(sampler2D tex, vec4 rect, vec2 inset, vec4 back, vec3 gain, vec2 p, float lod) {
+vec3 layer(sampler2D tex, sampler3D table, vec4 rect, vec2 inset, vec4 back, vec3 gain, float inLog, vec2 p, float lod) {
   vec2 q = (p - 0.5) / inset + 0.5;
-  if (q.x < 0.0 || q.y < 0.0 || q.x > 1.0 || q.y > 1.0) return backdrop(tex, back, p) * gain;
+  bool outside = q.x < 0.0 || q.y < 0.0 || q.x > 1.0 || q.y > 1.0;
+  if (outside && uBackBlur < 0.5) return vec3(0.0);
   vec2 at = rect.xy + q * rect.zw;
   // Siempre con nivel explícito: en los bordes reflejados, el automático dejaría una línea.
-  return textureLod(tex, at, lod).rgb * gain;
+  vec3 c = outside ? backdrop(tex, back, p) : textureLod(tex, at, lod).rgb;
+  // Apple Log, antes que nada. La tabla hace todo el trabajo (ver logTable en log.ts): aquí solo se consulta.
+  // La imagen llega con 256 niveles y se estira mucho: un punto de ruido evita escalones en los cielos.
+  if (inLog > 0.5) c = texture(table, (clamp(c + speck, 0.0, 1.0) * 32.0 + 0.5) / 33.0).rgb;
+  return c * gain * (outside ? 0.52 : 1.0);
 }
 
-vec3 mainAt(vec2 p, float lod) { return layer(uMain, uRect, uInset, uBack, uGain, p, lod); }
-vec3 underAt(vec2 p, float lod) { return layer(uUnder, uUnderRect, uUnderInset, uUnderBack, uUnderGain, p, lod); }
+vec3 mainAt(vec2 p, float lod) { return layer(uMain, uLogLut, uRect, uInset, uBack, uGain, uLog, p, lod); }
+vec3 underAt(vec2 p, float lod) { return layer(uUnder, uUnderLogLut, uUnderRect, uUnderInset, uUnderBack, uUnderGain, uUnderLog, p, lod); }
 
 vec3 image(vec2 p, float lod) {
   if (uSlide >= 0.0) {
@@ -205,6 +212,7 @@ vec3 atmosphere(vec3 c, vec2 p) {
 }
 
 void main() {
+  speck = (hash(gl_FragCoord.xy + uTime) - 0.5) / 255.0;
   if (uHaloPass > 0.5) {
     color = vec4(grade(blurred(uv, 0.045)), 1.0);
     return;

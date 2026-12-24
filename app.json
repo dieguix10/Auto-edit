@@ -3,7 +3,7 @@
     "name": "AutoCut AI",
     "slug": "autocut-ai",
     "scheme": "autocut",
-    "version": "0.3.3",
+    "version": "0.3.4",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",

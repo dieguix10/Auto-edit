@@ -19,6 +19,8 @@ export interface Shot {
   effect: ClipEffect | null;
   /** Corrección de color respecto al resto del montaje. */
   gain: [number, number, number] | null;
+  /** Grabado en Apple Log: hay que convertirlo antes de tocar nada más. Valor de `logMark`. */
+  log?: number;
   /** Transición al entrar y al salir. Sin transición, los segundos son 0. */
   enter: TransitionKind;
   in: number;
@@ -51,6 +53,7 @@ export interface Layer {
   /** Parte del cuadro que ocupa la imagen cuando no lo llena, y el recorte que hace de fondo. */
   inset: { w: number; h: number; back: Rect } | null;
   gain: Shot['gain'];
+  log?: number;
 }
 
 /** Cómo se deforma la imagen en este instante. Todo a cero es la imagen tal cual. */
@@ -247,6 +250,7 @@ export function sceneAt(
       rect: frameRect(s.framing, s.aspect, loose ? s.aspect : output, progress),
       inset: loose ? { ...share, back: frameRect(null, s.aspect, output, progress, 1.1) } : null,
       gain: s.gain,
+      log: s.log,
     };
   };
 

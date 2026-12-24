@@ -1,4 +1,5 @@
 import { isColorChanged, LOOKS } from '@/core/color';
+import { LOG_LUTS } from '@/core/log';
 import { AMBIENCES, AMOUNT_ORDER, AMOUNTS, ATMOSPHERES, FRAMES } from '@/core/effects';
 import { STYLES, TRANSITION_NAMES, transitionName } from '@/core/styles';
 import type { EditSettings } from '@/core/types';
@@ -8,7 +9,10 @@ export const describe = {
   music: ({ music }: EditSettings) => (music ? `${music.name}${music.bpm ? ` · ${Math.round(music.bpm)} ppm` : ''}` : 'Sin música'),
   transitions: ({ transition, transitions }: EditSettings) =>
     transitions === 'none' ? TRANSITION_NAMES.none : `${transitionName(transition)} · ${TRANSITION_NAMES[transitions].toLowerCase()}`,
-  color: ({ color }: EditSettings) => color.lut?.name ?? (color.look === 'natural' && isColorChanged(color) ? 'A tu gusto' : LOOKS[color.look].name),
+  color: ({ color }: EditSettings) =>
+    (color.log && `Log ${LOG_LUTS[color.log.id].name}${color.look === 'natural' ? '' : ` · ${LOOKS[color.look].name}`}`) ??
+    color.lut?.name ??
+    (color.look === 'natural' && isColorChanged(color) ? 'A tu gusto' : LOOKS[color.look].name),
   effects: ({ effects: e }: EditSettings) =>
     [e.frame && FRAMES[e.frame], e.atmosphere && ATMOSPHERES[e.atmosphere], ...AMOUNT_ORDER.filter((id) => e[id] > 0).map((id) => AMOUNTS[id].name)].filter(Boolean).join(' · ') || 'Ninguno',
   sound: ({ design: d }: EditSettings) =>

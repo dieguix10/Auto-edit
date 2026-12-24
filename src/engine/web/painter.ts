@@ -1,3 +1,4 @@
+import type { Lut } from '@/core/color';
 import type { Layer, Scene } from '@/core/scene';
 
 import type { Montage } from '../types';
@@ -22,7 +23,7 @@ export interface Frame {
 }
 
 /** Lo que no cambia de un fotograma a otro. */
-export type Look = Pick<Montage, 'grade' | 'lut' | 'effects' | 'fit'>;
+export type Look = Pick<Montage, 'grade' | 'lut' | 'log' | 'effects' | 'fit'>;
 
 export interface Painter {
   readonly canvas: HTMLCanvasElement;
@@ -33,7 +34,7 @@ export interface Painter {
   dispose(): void;
 }
 
-const TEXTURES = ['uMain', 'uUnder', 'uText', 'uLut', 'uHalo'] as const;
+const TEXTURES = ['uMain', 'uUnder', 'uText', 'uLut', 'uLogLut', 'uUnderLogLut', 'uHalo'] as const;
 
 /** El halo del brillo es todo desenfoque: a la sexta parte de tamaño se ve igual y cuesta 36 veces menos. */
 const HALO_SCALE = 6;
@@ -47,6 +48,10 @@ class GlPainter implements Painter {
   private readonly reduced = [false, false, false];
   private readonly program: WebGLProgram;
   private table: NonNullable<Montage['lut']>['table'] | null = null;
+  private log: Montage['log'] = null;
+  private readonly logTables: Record<'' | 'Under', Lut | null> = { '': null, Under: null };
+  /** Exposición y temperatura: en lo grabado en Log, la parte del usuario ya se aplicó antes. */
+  private light = { exposure: 0, warmth: 0, logExposure: 0, logWarmth: 0 };
   private softens = false;
   private readonly halo: { texture: WebGLTexture | null; buffer: WebGLFramebuffer; width: number; height: number };
 
@@ -59,7 +64,8 @@ class GlPainter implements Painter {
     gl.bindVertexArray(gl.createVertexArray());
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     TEXTURES.forEach((name, unit) => {
-      const target = name === 'uLut' ? gl.TEXTURE_3D : gl.TEXTURE_2D;
+      const solid = name.endsWith('Lut');
+      const target = solid ? gl.TEXTURE_3D : gl.TEXTURE_2D;
       gl.activeTexture(gl.TEXTURE0 + unit);
       gl.bindTexture(target, gl.createTexture());
       for (const [p, v] of [
@@ -71,7 +77,7 @@ class GlPainter implements Painter {
         gl.texParameteri(target, p, v);
       }
       const black = new Uint8Array([0, 0, 0, 255]);
-      if (name === 'uLut') {
+      if (solid) {
         gl.texParameteri(target, gl.TEXTURE_WRAP_R, gl.CLAMP_TO_EDGE);
         gl.texImage3D(target, 0, gl.RGBA8, 1, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, black);
       } else {
@@ -128,13 +134,11 @@ class GlPainter implements Painter {
     this.gl.uniform1f(this.at(name), v);
   }
 
-  setLook({ grade, lut, effects, fit }: Look): void {
+  setLook({ grade, lut, log, effects, fit }: Look): void {
     const { gl } = this;
     const numbers: [string, number][] = [
-      ['uExposure', grade.exposure],
       ['uContrast', grade.contrast],
       ['uSaturation', grade.saturation],
-      ['uWarmth', grade.warmth],
       ['uFade', grade.fade],
       ['uLift', grade.lift],
       ['uShine', grade.shine],
@@ -155,13 +159,21 @@ class GlPainter implements Painter {
     gl.uniform3fv(this.at('uShadows'), grade.shadows);
     gl.uniform3fv(this.at('uHighlights'), grade.highlights);
     if (lut && lut.table !== this.table) {
-      const { size, data } = lut.table;
-      gl.activeTexture(gl.TEXTURE3);
-      gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA8, size, size, size, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
-      this.one('uLutSize', size);
+      this.uploadTable(gl.TEXTURE3, lut.table);
+      this.one('uLutSize', lut.table.size);
       this.table = lut.table;
     }
+    this.log = log;
+    this.light = { exposure: grade.exposure, warmth: grade.warmth, logExposure: log?.exposure ?? 0, logWarmth: log?.warmth ?? 0 };
     this.softens = fit === 'blur';
+  }
+
+  private uploadTable(unit: number, table: Lut): void {
+    const { gl } = this;
+    gl.activeTexture(unit);
+    // Con esta opción, que usa el texto, Safari rechaza las tablas y la imagen queda en negro. Chrome no avisa.
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA8, table.size, table.size, table.size, 0, gl.RGBA, gl.UNSIGNED_BYTE, table.data);
   }
 
   private upload(unit: number, key: string, image: TexImageSource, reduce: boolean): void {
@@ -182,13 +194,19 @@ class GlPainter implements Painter {
     }
   }
 
-  private place(prefix: '' | 'Under', { rect, inset, gain }: Layer): void {
+  private place(prefix: '' | 'Under', { rect, inset, gain, log }: Layer): void {
     const { gl } = this;
     const back = inset?.back ?? rect;
     gl.uniform4f(this.at(prefix ? 'uUnderRect' : 'uRect'), rect.x, rect.y, rect.w, rect.h);
     gl.uniform4f(this.at(prefix ? 'uUnderBack' : 'uBack'), back.x, back.y, back.w, back.h);
     gl.uniform2f(this.at(prefix ? 'uUnderInset' : 'uInset'), inset?.w ?? 1, inset?.h ?? 1);
     gl.uniform3fv(this.at(prefix ? 'uUnderGain' : 'uGain'), gain ?? [1, 1, 1]);
+    const table = (log && this.log?.tables[log]) || null;
+    if (table && table !== this.logTables[prefix]) {
+      this.uploadTable(prefix ? gl.TEXTURE5 : gl.TEXTURE4, table);
+      this.logTables[prefix] = table;
+    }
+    this.one(prefix ? 'uUnderLog' : 'uLog', table ? 1 : 0);
   }
 
   draw({ scene, main, under, overlay, time }: Frame): void {
@@ -208,7 +226,13 @@ class GlPainter implements Painter {
     const cos = Math.cos(warp.turn) / warp.zoom;
     const sin = Math.sin(warp.turn) / warp.zoom;
     gl.uniform4f(this.at('uBend'), cos, -sin * aspect, sin / aspect, cos);
+    // En un cambio de plano entre Log y normal, la corrección pasa de uno a otro con la transición.
+    const other = both && scene.under ? (scene.slide ?? scene.under.mix) : 0;
+    const inLog = (scene.layer.log ? 1 - other : 0) + (scene.under?.log ? other : 0);
+    const { light } = this;
     const numbers: [string, number][] = [
+      ['uExposure', light.exposure - light.logExposure * inLog],
+      ['uWarmth', light.warmth - light.logWarmth * inLog],
       ['uMix', both && scene.under ? scene.under.mix : 0],
       ['uSlide', both && scene.slide != null ? scene.slide : -1],
       ['uDefocus', warp.defocus],
@@ -231,7 +255,7 @@ class GlPainter implements Painter {
   private drawHalo(): void {
     const { gl, halo, canvas } = this;
     // Mientras se escribe en ella no puede estar también conectada para leer.
-    gl.activeTexture(gl.TEXTURE4);
+    gl.activeTexture(gl.TEXTURE6);
     gl.bindTexture(gl.TEXTURE_2D, null);
     gl.bindFramebuffer(gl.FRAMEBUFFER, halo.buffer);
     gl.viewport(0, 0, halo.width, halo.height);

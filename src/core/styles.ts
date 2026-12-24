@@ -312,7 +312,7 @@ export function upgradeSettings(saved: Partial<EditSettings> & Pick<EditSettings
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 /** Lo que depende del estilo y por tanto se cambia con él. */
-const STYLE_KEYS = ['beat', 'silences', 'sourceVolume', 'order', 'arc', 'ramps', 'fit', 'subject', 'transition', 'transitions', 'color', 'effects', 'design'] as const;
+const STYLE_KEYS = ['beat', 'silences', 'sourceVolume', 'order', 'arc', 'ramps', 'fit', 'subject', 'transition', 'transitions', 'effects', 'design'] as const;
 
 /** Al cambiar de estilo se cambia lo que venía del anterior, pero no lo que ha tocado el usuario. */
 export function changeStyle(settings: EditSettings, style: StyleId): EditSettings {
@@ -321,6 +321,9 @@ export function changeStyle(settings: EditSettings, style: StyleId): EditSetting
   const after = makeSettings({ style, format, targetDuration });
   const next = { ...settings, style };
   if ((settings.music?.track ?? null) === (before.music?.track ?? null) && !settings.music?.ref) next.music = after.music;
+  // La LUT de Log depende de cómo se grabó, no del estilo: ni cuenta como un cambio ni se pierde.
+  const { log, ...color } = settings.color;
+  if (same(color, before.color)) next.color = { ...after.color, ...(log === undefined ? null : { log }) };
   for (const key of STYLE_KEYS) {
     if (same(settings[key], before[key])) Object.assign(next, { [key]: after[key] });
   }

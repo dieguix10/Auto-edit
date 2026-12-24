@@ -104,7 +104,7 @@ async function importAsset(asset: ImagePickerAsset, name: string, existing: Medi
         if (long) throw new Error(describeRejection(long));
       }
       if ((info instanceof Error || !info.playable) && engine.adapt) {
-        const capturedAt = info instanceof Error ? null : info.capturedAt;
+        const { capturedAt, log, logCast } = info instanceof Error ? { capturedAt: null, log: false, logCast: 0 } : info;
         const copy = await convert(uri, name, info, onAdapt);
         await deleteFile(stored.ref);
         stored = await importFile({ uri: copy, name });
@@ -112,7 +112,7 @@ async function importAsset(asset: ImagePickerAsset, name: string, existing: Medi
         item.ref = stored.ref;
         item.size = stored.size;
         if (size) item.originalSize = size;
-        info = { ...(await engine.probe((await resolveUri(stored.ref))!)), capturedAt };
+        info = { ...(await engine.probe((await resolveUri(stored.ref))!)), capturedAt, log, logCast };
       }
       if (info instanceof Error) throw info;
       if (!info.playable && engine.canAnalyze) {
@@ -122,6 +122,8 @@ async function importAsset(asset: ImagePickerAsset, name: string, existing: Medi
       item.width = info.width;
       item.height = info.height;
       item.hasAudio = info.hasAudio;
+      // Solo se anota si el archivo lo dice: que no lo diga no significa que no lo sea.
+      if (info.log) Object.assign(item, { log: true, ...(info.logCast ? { logCast: info.logCast } : null) });
       item.capturedAt = info.capturedAt ?? item.capturedAt;
     }
     const late = validateCandidate({ name, kind, size: 0, duration: kind === 'video' ? item.duration : null }, []);

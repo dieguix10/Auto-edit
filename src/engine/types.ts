@@ -1,4 +1,5 @@
 import type { Grade, Lut } from '@/core/color';
+import type { LogStage } from '@/core/log';
 import type { Stage } from '@/core/scene';
 import type { Cue } from '@/core/soundscape';
 import type { AmbienceId, FrameRate, FrameSample, MediaItem, Sighting, SoundProfile } from '@/core/types';
@@ -57,6 +58,10 @@ export interface ProbeResult {
   /** false si el dispositivo no puede decodificar el vídeo. */
   playable: boolean;
   codec: string | null;
+  /** El archivo dice que está grabado en Apple Log. */
+  log?: boolean;
+  /** Qué hace este navegador con sus colores; ver `LOG_CASTS`. */
+  logCast?: number;
   /** Formato exacto, para poder diagnosticar un vídeo que no se abre. */
   detail?: string;
 }
@@ -65,6 +70,7 @@ export interface ProbeResult {
 export interface Montage extends Stage {
   grade: Grade;
   lut: { table: Lut; amount: number } | null;
+  log: LogStage | null;
   music: { uri: string; start: number; duration: number; volume: number } | null;
   /** Volumen de la música cada décima de segundo, o null si no baja. */
   duck: number[] | null;

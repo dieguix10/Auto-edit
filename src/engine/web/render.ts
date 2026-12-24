@@ -170,6 +170,6 @@ export async function render(job: RenderJob, options: TaskOptions): Promise<Rend
   return { uri: registerBlob(blob), mimeType: 'video/mp4', duration: totalFrames / fps, warnings: [...mixer.warnings] };
 }
 
-function needsGraphics({ montage: { grade, lut, effects, shots } }: RenderJob): boolean {
-  return lut != null || Object.values(grade).flat().some((v) => v != null && v !== 0) || hasEffects({ ...effects, frame: null }) || shots.some((s) => s.effect);
+function needsGraphics({ montage: { grade, lut, log, effects, shots } }: RenderJob): boolean {
+  return lut != null || log != null || Object.values(grade).flat().some((v) => v != null && v !== 0) || hasEffects({ ...effects, frame: null }) || shots.some((s) => s.effect);
 }

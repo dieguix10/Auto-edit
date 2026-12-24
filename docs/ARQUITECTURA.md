@@ -51,6 +51,8 @@ El motor sabe hacer cuatro cosas: `probe` (qué es este archivo), `analyze` (med
 
 **Una sola descripción de la imagen.** `core/scene.ts` dice qué se ve en cada instante: plano, encuadre, movimiento, transición, texto y capas. La vista previa y la exportación dibujan esa misma escena con el mismo compositor (WebGL 2), así que lo que ves es lo que sale. El reloj de la vista previa es el del sonido: si el móvil se retrasa, salta fotogramas, no se desincroniza.
 
+**Apple Log.** `core/log.ts` guarda la curva publicada por Apple y las nueve recetas, y calcula con ellas una tabla de 33 puntos por lado. Se aplica antes que todo lo demás y solo a los planos marcados como Log; dentro van también la exposición y la temperatura del usuario, que así actúan sobre la luz de la escena. Un archivo se reconoce por sus metadatos (Rec. 2020 con la curva sin declarar) y se puede marcar a mano. Cada navegador entrega esos colores a su manera: `engine/web/logCast.ts` lo mide con una carta conocida de 2 kB y la tabla lo deshace. La imagen se procesa a 8 bits por canal.
+
 ### Cómo se decide un montaje
 
 1. **Comprobar**: el archivo existe y se puede leer.
@@ -117,7 +119,7 @@ Un archivo terminado en `.web.ts` sustituye al del mismo nombre en el navegador.
 | Fase | Contenido | Tipo |
 | --- | --- | --- |
 | **1. Hecha** | Unir, recortar, ordenar, elegir tramos, evitar cortes, fundidos, exportar a 720p y 1080p | Edición y reglas |
-| **2. Hecha en la web** | Música y cortes a ritmo, pausas, color y LUT, títulos, transiciones, velocidad, encuadre, reconocimiento de sujetos | Edición, reglas e IA local |
+| **2. Hecha en la web** | Música y cortes a ritmo, pausas, color, LUT y Apple Log, títulos, transiciones, velocidad, encuadre, reconocimiento de sujetos | Edición, reglas e IA local |
 | **3. Hecha en la web** | Estructura del montaje, motivos y aprendizaje, efectos, partículas, marcos, capas, diseño de sonido, ambientes, cambios de velocidad, igualado de tomas y un solo color | Edición y reglas |
 | **3b. Siguiente** | Compilar el motor Swift, probarlo en un iPhone y corregir lo que aparezca | Validación |
 | **4** | Llevar las fases 2 y 3 al motor Swift (AVVideoComposition, Core Image, Vision) y 4K | Edición |
@@ -130,9 +132,10 @@ La 3b va antes que la 4: todo lo demás se apoya en ese motor.
 
 | Parte | Comprobado | Sin comprobar |
 | --- | --- | --- |
-| Reglas y flujos | 94 pruebas, tipos y lint | |
+| Reglas y flujos | 138 pruebas, tipos y lint | |
 | Efectos, transiciones, letras y colores | Dibujados uno a uno con el compositor real y revisados. Coste por fotograma medido sin tarjeta gráfica | Rendimiento y batería en un móvil real |
 | Versión web | Recorridos completos en Chromium para Linux a 320 y 390 px, 720p y 1080p, con vídeos sintéticos y fotos reales animadas. Fotos JPEG, PNG, WebP, AVIF y HEIC, giradas y de 48 megapíxeles. Vídeos H.264 hasta 4K y HEVC de 8 y 10 bits, HDR y girado, convertidos sin perder fotogramas. Tres grabaciones originales de iPhone y iPad con HDR y Dolby Vision, leídas en Chromium. Sincronía medida. Sin WebGL y sin decodificador de audio | Safari y iPhone reales, Chrome y Edge en Windows, vídeos reales, archivos largos |
+| Apple Log | Curva contra una referencia publicada. Color exportado contra la misma LUT aplicada con ffmpeg, sin desvío. Importar, montar y exportar en Chromium y en WebKitGTK, con H.264 y HEVC de 10 bits. Mezcla y fundido con vídeo normal | Un original en Apple Log de un iPhone, ProRes y el color de Safari en iOS: el material de prueba son grabaciones HDR de iPhone pasadas a Log |
 | Música y efectos de sonido | Pulso, volumen, equilibrio de frecuencias, bucles y colocación, medidos | Escucharlos |
 | App de iOS | El paquete JavaScript y el proyecto nativo se generan | Abrirla en un iPhone o en Expo Go |
 | Motor Swift | Sintaxis, y tipos contra declaraciones escritas a mano | **Compilación con el SDK de Apple y ejecución** |

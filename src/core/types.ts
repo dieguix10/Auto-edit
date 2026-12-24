@@ -75,6 +75,10 @@ export interface MediaItem {
   sightings?: Sighting[] | null;
   /** Versión del análisis con la que se midió. */
   analysis?: number;
+  /** Grabado en Apple Log, según el archivo o el usuario. Sin valor, no se sabe. */
+  log?: boolean;
+  /** Qué hizo el navegador con sus colores al leerlo; posición en `LOG_CASTS`. Sin valor, nada. */
+  logCast?: number;
   /** Lo que ha decidido el usuario; sin valor, decide AutoCut. */
   use?: 'must' | 'skip';
 }
@@ -182,6 +186,9 @@ export type LookId =
   | 'mono'
   | 'noir';
 
+/** Conversiones para vídeo grabado en Apple Log. */
+export type LogLutId = 'natural' | 'soft' | 'punch' | 'warm' | 'teal' | 'print' | 'night' | 'golden' | 'mono';
+
 export interface ColorSettings {
   look: LookId;
   /** 0 a 1. */
@@ -203,6 +210,8 @@ export interface ColorSettings {
   /** Tono que se conserva, en grados, con el resto en blanco y negro. */
   keep: number | null;
   lut: { ref: string; name: string } | null;
+  /** LUT de Apple Log. Va antes que todo lo demás. null = quitada; ausente = nadie ha decidido. */
+  log?: { id: LogLutId; amount: number } | null;
 }
 
 export type TitleStyle = 'clean' | 'cinema' | 'bold' | 'serif' | 'poster' | 'hand' | 'mono' | 'box' | 'outline' | 'neon';

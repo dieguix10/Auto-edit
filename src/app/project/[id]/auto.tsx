@@ -4,6 +4,7 @@ import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { feature } from '@/core/features';
 import { clock, plural } from '@/core/format';
+import { lutOf } from '@/core/log';
 import { changeDuration, changeStyle, DURATIONS } from '@/core/styles';
 import type { EditSettings, MediaItem } from '@/core/types';
 import { usePresets } from '@/data/presets';
@@ -54,6 +55,7 @@ export default function AutoEditor() {
   const panel = { settings, set, drag: set };
   const fold = (name: Panel) => ({ open: open === name, onToggle: () => setOpen(open === name ? null : name), value: describe[name](settings) });
   const cover = media.find((m) => m.use !== 'skip') ?? media[0];
+  const sample = { media: cover, time: (cover?.duration ?? 0) / 2, log: lutOf(cover, media, settings.color) };
 
   return (
     <Screen
@@ -102,10 +104,10 @@ export default function AutoEditor() {
           {engine.canCompose ? (
             <>
               <Fold icon="color" title="Color" {...fold('color')}>
-                <ColorPanel {...panel} sample={{ media: cover, time: cover.duration / 2 }} />
+                <ColorPanel {...panel} sample={sample} media={media} />
               </Fold>
               <Fold icon="effects" title="Efectos" {...fold('effects')}>
-                <EffectsPanel {...panel} sample={{ media: cover, time: cover.duration / 2 }} />
+                <EffectsPanel {...panel} sample={sample} />
               </Fold>
               <Fold icon="captions" title="Título" {...fold('title')}>
                 <TitlePanel {...panel} />
