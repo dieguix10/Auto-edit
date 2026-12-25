@@ -278,7 +278,8 @@ export class Preview {
   // --- en pausa ---
 
   seek(time: number): void {
-    this.time = Math.max(0, Math.min(this.total, time));
+    // En pausa no se recorta al total: al alargar un clip, el montaje nuevo llega un instante después.
+    this.time = Math.max(0, this.playing ? Math.min(this.total, time) : time);
     if (this.playing) {
       this.halt();
       this.play(this.muted);

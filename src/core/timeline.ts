@@ -52,6 +52,29 @@ export function trimClip(clips: Clip[], id: string, media: MediaItem, start: num
   });
 }
 
+export type Edge = 'start' | 'end';
+
+/** Cuánto se puede mover un borde del clip, en segundos del montaje. Hacia la izquierda es negativo. */
+export function trimRoom(clip: Clip, media: MediaItem, edge: Edge): { least: number; most: number } {
+  const photo = media.kind === 'photo';
+  const speed = photo ? 1 : speedOf(clip);
+  const longest = photo ? MAX_PHOTO : media.duration / speed;
+  const shortest = Math.min(MIN_CLIP, longest, clip.duration);
+  const spare = Math.max(0, longest - clip.duration);
+  // Una foto no tiene antes ni después: crece igual por los dos lados.
+  const before = photo ? spare : Math.min(spare, clip.start / speed);
+  const after = photo ? spare : spare - before;
+  return edge === 'start' ? { least: -before, most: clip.duration - shortest } : { least: shortest - clip.duration, most: after };
+}
+
+/** Mueve un borde del clip. El otro no cambia de fotograma. */
+export function trimEdge(clip: Clip, media: MediaItem, edge: Edge, by: number): Clip {
+  const { least, most } = trimRoom(clip, media, edge);
+  const d = clamp(by, least, most);
+  if (edge === 'end') return { ...clip, duration: clip.duration + d };
+  return { ...clip, start: media.kind === 'photo' ? 0 : Math.max(0, clip.start + d * speedOf(clip)), duration: clip.duration - d };
+}
+
 /** Cambia la velocidad conservando el trozo de original: a la mitad, el clip dura el doble. */
 export function setSpeed(clips: Clip[], id: string, speed: number): Clip[] {
   const next = clamp(speed, SPEEDS.min, SPEEDS.max);

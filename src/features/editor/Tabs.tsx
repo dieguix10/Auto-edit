@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
 
 import { tick } from '@/ui/haptics';
@@ -22,7 +23,7 @@ const TABS: { id: EditorTab; label: string; icon: IconName; studio?: boolean }[]
   { id: 'transitions', label: 'Transición', icon: 'cuts' },
 ];
 
-export function EditorTabs({ value, onChange, studio }: { value: EditorTab; onChange: (tab: EditorTab) => void; studio: boolean }) {
+export const EditorTabs = memo(function EditorTabs({ value, onChange, studio }: { value: EditorTab; onChange: (tab: EditorTab) => void; studio: boolean }) {
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bar} contentContainerStyle={styles.row} accessibilityRole="tablist">
       {TABS.filter((t) => studio || !t.studio).map((t) => {
@@ -47,7 +48,7 @@ export function EditorTabs({ value, onChange, studio }: { value: EditorTab; onCh
       })}
     </ScrollView>
   );
-}
+});
 
 const styles = StyleSheet.create({
   bar: { flexGrow: 0, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line },

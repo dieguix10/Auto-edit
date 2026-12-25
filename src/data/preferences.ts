@@ -9,10 +9,12 @@ export interface Preferences {
   resolution: Exclude<Resolution, '2160p'>;
   fps: FrameRate;
   quality: Quality;
+  /** Ya ha recortado alguna vez en la línea de tiempo: no hace falta explicarle cómo. */
+  knowsTimeline: boolean;
 }
 
 const KEY = 'autocut.preferences.v1';
-const defaults: Preferences = { format: '9:16', resolution: '1080p', fps: 30, quality: 'normal' };
+const defaults: Preferences = { format: '9:16', resolution: '1080p', fps: 30, quality: 'normal', knowsTimeline: false };
 
 interface State extends Preferences {
   load: () => Promise<void>;
@@ -25,8 +27,8 @@ export const usePreferences = create<State>((set, get) => ({
   set: (patch) => {
     set(patch);
     writeJsonSoon(KEY, () => {
-      const { format, resolution, fps, quality } = get();
-      return { format, resolution, fps, quality };
+      const { format, resolution, fps, quality, knowsTimeline } = get();
+      return { format, resolution, fps, quality, knowsTimeline };
     });
   },
 }));

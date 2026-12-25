@@ -120,6 +120,8 @@ tools/            Generadores de la música y de las ilustraciones
 
 Un archivo terminado en `.web.ts` sustituye al del mismo nombre en el navegador.
 
+**La línea de tiempo** (`features/editor/Timeline.tsx`) recorta arrastrando los bordes del clip. Mientras dura el gesto solo se mueve la copia local (`useTrimDrag.ts`), y el proyecto se guarda como mucho cada 60 ms; al soltar, la tira se recoloca sin saltos. Las cuentas están en `core/timeline.ts` y los fotogramas en `film.ts`, anclados al original. En el navegador, `useTouchGuard.web.ts` impide que el gesto desplace la página o vuelva atrás.
+
 **Para añadir una función:** cambia su estado en `core/features.ts`, amplía `Montage` si afecta al vídeo, impleméntala en los dos motores y muéstrala.
 
 ## 5. Plan por fases
@@ -140,7 +142,7 @@ La 3b va antes que la 4: todo lo demás se apoya en ese motor.
 
 | Parte | Comprobado | Sin comprobar |
 | --- | --- | --- |
-| Reglas y flujos | 203 pruebas, tipos y lint | |
+| Reglas y flujos | 213 pruebas, tipos y lint | |
 | Efectos, transiciones, letras y colores | Dibujados uno a uno con el compositor real y revisados. Coste por fotograma medido sin tarjeta gráfica | Rendimiento y batería en un móvil real |
 | Versión web | Recorridos completos en Chromium para Linux a 320 y 390 px, 720p y 1080p, con vídeos sintéticos y fotos reales animadas. Fotos JPEG, PNG, WebP, AVIF y HEIC, giradas y de 48 megapíxeles. Vídeos H.264 hasta 4K y HEVC de 8 y 10 bits, HDR y girado. Conversión a 60 fps con un codificador lento y con la reproducción bloqueada: sin huecos mayores de 33 ms y cada imagen en su instante. En WebKitGTK, una grabación de iPhone a 60 fps conserva sus 244 fotogramas. Exportación en 4K. Tres grabaciones originales de iPhone y iPad con HDR y Dolby Vision, leídas en Chromium. Sincronía medida. Sin WebGL y sin decodificador de audio | Safari y iPhone reales, Chrome y Edge en Windows, vídeos reales, archivos largos |
 | Apple Log | Curva contra una referencia publicada. Color exportado contra la misma LUT aplicada con ffmpeg, sin desvío. Importar, montar y exportar en Chromium y en WebKitGTK, con H.264 y HEVC de 10 bits. Mezcla y fundido con vídeo normal | Un original en Apple Log de un iPhone, ProRes y el color de Safari en iOS: el material de prueba son grabaciones HDR de iPhone pasadas a Log |

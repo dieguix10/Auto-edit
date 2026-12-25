@@ -9,18 +9,19 @@ import { logMedia, lutOf, setLogMedia } from '@/core/log';
 import { aspectOf } from '@/core/output';
 import { alignToBeat } from '@/core/planner';
 import { itemSpan } from '@/core/scene';
-import { canSplit, clipOffsets, locate, moveClip, removeClip, splitAt, totalDuration, trimClip } from '@/core/timeline';
-import type { Clip, OverlayItem, Project } from '@/core/types';
+import { canSplit, clipOffsets, locate, MAX_PHOTO, moveClip, patchClip, removeClip, splitAt, totalDuration, trimClip } from '@/core/timeline';
+import type { OverlayItem, Project } from '@/core/types';
+import { usePreferences } from '@/data/preferences';
 import { useProject, useProjects } from '@/data/projects';
 import { engine } from '@/engine/engine';
 import { CaptionsPanel } from '@/features/editor/CaptionsPanel';
 import { ClipPanel } from '@/features/editor/ClipPanel';
+import { CutTools, type CutTool } from '@/features/editor/CutTools';
 import { FrameSheet } from '@/features/editor/FrameSheet';
 import { LayersPanel } from '@/features/editor/LayersPanel';
 import { LayerStage } from '@/features/editor/LayerStage';
 import { EditorTabs, type EditorTab } from '@/features/editor/Tabs';
-import { Timeline, type TimelineHandle, type Track } from '@/features/editor/Timeline';
-import { TrimBar, type Edge } from '@/features/editor/TrimBar';
+import { SCALE, Timeline, type TimelineHandle, type Track, type Trim } from '@/features/editor/Timeline';
 import { useTimelineHistory } from '@/features/editor/useTimelineHistory';
 import { useTranscription } from '@/features/editor/useTranscription';
 import { useVoiceover } from '@/features/editor/useVoiceover';
@@ -33,13 +34,12 @@ import { SoundPanel } from '@/features/studio/SoundPanel';
 import { TitlePanel } from '@/features/studio/TitlePanel';
 import { TransitionPanel } from '@/features/studio/TransitionPanel';
 import { Button, IconButton } from '@/ui/Button';
-import { Icon, type IconName } from '@/ui/Icon';
 import { NotFound } from '@/ui/NotFound';
 import { goBack } from '@/ui/Screen';
 import { Inset } from '@/ui/Strip';
-import { Tap } from '@/ui/Tap';
 import { Text } from '@/ui/Text';
 import { color, MAX_WIDTH, space } from '@/ui/theme';
+import { useEvent } from '@/ui/useEvent';
 
 export default function ManualEditor() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -63,6 +63,10 @@ function Editor({ project }: { project: Project }) {
   const [selected, setSelected] = useState<string | null>(clips[0]?.id ?? null);
   const [tab, setTab] = useState<EditorTab>('cut');
   const [layer, setLayer] = useState<string | null>(null);
+  const [scale, setScale] = useState<number>(SCALE.start);
+  const [trimming, setTrimming] = useState<Trim | null>(null);
+  // Se decide al entrar: si se quitara tras el primer recorte, la tira se movería bajo el dedo.
+  const [guide] = useState(() => !usePreferences.getState().knowsTimeline);
   const history = useTimelineHistory(project);
   const [frameAt, setFrameAt] = useState<number | null>(null);
   const transcription = useTranscription(project);
@@ -71,17 +75,23 @@ function Editor({ project }: { project: Project }) {
   const now = Math.min(time, total);
   const voiceover = useVoiceover(project, player, now, total, history.checkpoint);
   const under = clips[locate(clips, now)?.index ?? -1];
-  // Sin selección explícita válida, manda el clip bajo el cabezal.
-  const clip = clips.find((c) => c.id === selected) ?? under;
+  // En marcha, y sin selección explícita válida, manda el clip bajo el cabezal: es el que se está viendo.
+  const clip = (playing && tab === 'cut' ? under : clips.find((c) => c.id === selected)) ?? under;
   const index = clip ? clips.indexOf(clip) : -1;
   const media = clip && project.media.find((m) => m.id === clip.mediaId);
 
-  const goTo = useCallback((t: number) => {
+  const goTo = useCallback((t: number, glide = false) => {
     player.current?.pause();
     player.current?.seek(t);
-    strip.current?.follow(t);
+    if (glide) strip.current?.glide(t);
+    else strip.current?.follow(t);
     setTime(t);
   }, []);
+
+  const onPlaying = (on: boolean) => {
+    setPlaying(on);
+    if (!on && tab === 'cut' && under) setSelected(under.id);
+  };
 
   const onTime = useCallback((t: number) => {
     setTime(t);
@@ -97,21 +107,40 @@ function Editor({ project }: { project: Project }) {
     if (hit) setSelected(hit.id);
   };
 
-  const trim = (c: Clip, start: number, duration: number, edge: Edge) => {
-    if (!media) return;
-    history.preview((list) => trimClip(list, c.id, media, start, duration));
-    // Se enseña el fotograma del extremo que se está moviendo.
-    const from = clipOffsets(clips)[index];
-    goTo(edge === 'end' ? from + duration - 0.05 : from);
+  const onTrimStart = (id: string) => {
+    player.current?.pause();
+    setSelected(id);
+    history.checkpoint();
+  };
+  const onTrim = (change: Trim) => {
+    const { id, start, duration } = change.clip;
+    setTrimming(change);
+    history.preview((list) => patchClip(list, id, { start, duration }));
+    // Se enseña el fotograma del borde que se está moviendo.
+    const from = clipOffsets(clips)[clips.findIndex((c) => c.id === id)];
+    const t = change.edge === 'end' ? from + duration - 0.05 : from;
+    player.current?.seek(t);
+    setTime(t);
+  };
+  const onTrimEnd = (t: number) => {
+    setTrimming(null);
+    if (guide) usePreferences.getState().set({ knowsTimeline: true });
+    player.current?.seek(t);
+    setTime(t);
   };
   const nudge = (by: number) => {
     if (clip && media) history.apply((list) => trimClip(list, clip.id, media, clip.start, clip.duration + by));
   };
-  const move = (by: number) => {
-    if (!clip) return;
-    history.apply((list) => moveClip(list, clip.id, by));
-    const next = moveClip(clips, clip.id, by);
-    goTo(clipOffsets(next)[next.findIndex((c) => c.id === clip.id)]);
+  const move = (id: string, by: number) => {
+    history.apply((list) => moveClip(list, id, by));
+    const next = moveClip(clips, id, by);
+    goTo(clipOffsets(next)[next.findIndex((c) => c.id === id)]);
+    setSelected(id);
+  };
+  const step = (change: () => void) => {
+    change();
+    // Vuelve a mandar el clip bajo el cabezal: el elegido puede haber quedado fuera de la vista.
+    setSelected(null);
   };
   const duplicate = () => {
     if (clip) history.apply((list) => list.flatMap((c) => (c.id === clip.id ? [c, { ...c, id: createId('clip') }] : [c])));
@@ -124,6 +153,14 @@ function Editor({ project }: { project: Project }) {
     setSelected(next[to]?.id ?? null);
     if (to >= 0) goTo(clipOffsets(next)[to]);
   };
+
+  const use = useEvent((tool: CutTool) => {
+    if (tool === 'split') history.apply((list) => splitAt(list, now, project.media));
+    else if (tool === 'still') setFrameAt(now);
+    else if (tool === 'duplicate') duplicate();
+    else if (tool === 'remove') remove();
+    else if (clip) move(clip.id, tool === 'before' ? -1 : 1);
+  });
 
   const openAuto = () => {
     player.current?.pause();
@@ -164,18 +201,18 @@ function Editor({ project }: { project: Project }) {
     if (now < from + 0.5 || now > to - 0.3) goTo(Math.min(total, Math.max(from, Math.min(from + 1.5, to - 0.3))));
     else pauseAll();
   };
-  const openTab = (next: EditorTab) => {
+  const openTab = useEvent((next: EditorTab) => {
     setTab(next);
     // El título solo se ve al principio: se lleva allí la vista previa para no escribir a ciegas.
     if (next === 'title') goTo(Math.min(1.2, total));
-  };
+  });
 
   return (
     <View style={[styles.root, { paddingTop: insets.top, paddingBottom: Math.max(insets.bottom, space.s) }]}>
       <View style={styles.header}>
         <IconButton icon="back" label="Volver" onPress={goBack} />
-        <IconButton icon="undo" label="Deshacer" disabled={!history.canUndo} onPress={history.undo} />
-        <IconButton icon="redo" label="Rehacer" disabled={!history.canRedo} onPress={history.redo} />
+        <IconButton icon="undo" label="Deshacer" disabled={!history.canUndo} onPress={() => step(history.undo)} />
+        <IconButton icon="redo" label="Rehacer" disabled={!history.canRedo} onPress={() => step(history.redo)} />
         <View style={{ flex: 1 }} />
         <IconButton icon="look" label="Volver al montaje automático" onPress={openAuto} style={{ marginRight: space.xs }} />
         <Button label="Exportar" style={styles.compact} disabled={clips.length === 0} onPress={openExport} />
@@ -198,7 +235,7 @@ function Editor({ project }: { project: Project }) {
             maxWidth={inner}
             maxHeight={stage}
             onTime={onTime}
-            onPlaying={setPlaying}
+            onPlaying={onPlaying}
           />
         ) : null}
         {tab === 'layers' && stage > 0 && !playing && clips.length > 0 ? (
@@ -239,51 +276,46 @@ function Editor({ project }: { project: Project }) {
           tracks={tracks}
           width={width}
           selected={clip?.id ?? null}
+          scale={scale}
+          onScale={setScale}
           onSelect={(id, t) => {
+            // Si el cabezal ya está en ese clip, elegirlo no mueve nada.
+            if (under?.id !== id) goTo(t, true);
+            else player.current?.pause();
             setSelected(id);
-            goTo(t);
           }}
           onScrub={onScrub}
+          edit={tab === 'voice' ? undefined : { onTrimStart, onTrim, onTrimEnd, onMove: move }}
         />
       ) : null}
 
       {tab === 'cut' ? (
         <>
-          <View style={styles.panel}>
-            {clip && media ? (
-              <>
-                <View style={styles.clipHead}>
-                  <Text variant="small" tone="dim" numberOfLines={1} style={{ flex: 1 }}>
-                    Clip {index + 1} de {clips.length} · {media.name}
-                  </Text>
-                  <IconButton icon="minus" size={16} label="Acortar una décima" onPress={() => nudge(-0.1)} style={styles.step} />
-                  <Text variant="time" style={styles.length}>
-                    {seconds(clip.duration)}
-                  </Text>
-                  <IconButton icon="plus" size={16} label="Alargar una décima" onPress={() => nudge(0.1)} style={styles.step} />
-                </View>
-                <TrimBar
-                  key={clip.id}
-                  clip={clip}
-                  media={media}
-                  width={inner}
-                  onBegin={() => {
-                    player.current?.pause();
-                    history.checkpoint();
-                  }}
-                  onChange={(start, duration, edge) => trim(clip, start, duration, edge)}
-                />
-              </>
-            ) : null}
-          </View>
-          <View style={styles.tools}>
-            <Tool icon="split" label="Dividir" disabled={!canSplit(clips, now)} onPress={() => history.apply((list) => splitAt(list, now, project.media))} />
-            <Tool icon="duplicate" label="Duplicar" disabled={!clip} onPress={duplicate} />
-            <Tool icon="moveLeft" label="Antes" disabled={index <= 0} onPress={() => move(-1)} />
-            <Tool icon="moveRight" label="Después" disabled={index < 0 || index >= clips.length - 1} onPress={() => move(1)} />
-            {engine.still ? <Tool icon="camera" label="Foto" disabled={!clip} onPress={() => setFrameAt(now)} /> : null}
-            <Tool icon="trash" label="Eliminar" disabled={!clip} onPress={remove} />
-          </View>
+          {clip && media ? (
+            <View style={styles.clipHead}>
+              <Text variant="small" tone={trimming?.limit ? 'text' : 'dim'} numberOfLines={1} style={{ flex: 1 }}>
+                {trimming?.limit ? (media.kind === 'photo' ? `Una foto dura ${MAX_PHOTO} segundos como mucho` : 'No hay más vídeo por este lado') : `Clip ${index + 1} de ${clips.length} · ${media.name}`}
+              </Text>
+              <IconButton icon="minus" size={16} label="Acortar una décima" onPress={() => nudge(-0.1)} style={styles.step} />
+              <Text variant="time" style={styles.length}>
+                {seconds((trimming?.clip ?? clip).duration)}
+              </Text>
+              <IconButton icon="plus" size={16} label="Alargar una décima" onPress={() => nudge(0.1)} style={styles.step} />
+            </View>
+          ) : null}
+          {!guide || clips.length === 0 ? null : (
+            <Text variant="small" tone="faint" style={styles.guide}>
+              Arrastra los bordes blancos para recortar. Pellizca para acercar y mantén pulsado un clip para moverlo.
+            </Text>
+          )}
+          <CutTools
+            onUse={use}
+            split={canSplit(clips, now)}
+            clip={!!clip}
+            first={index <= 0}
+            last={index >= clips.length - 1}
+            still={!!engine.still}
+          />
         </>
       ) : (
         <ScrollView
@@ -336,19 +368,6 @@ function Editor({ project }: { project: Project }) {
   );
 }
 
-function Tool({ icon, label, disabled, onPress }: { icon: IconName; label: string; disabled: boolean; onPress: () => void }) {
-  return (
-    <Tap onPress={onPress} disabled={disabled} style={styles.tool}>
-      <View style={{ alignItems: 'center', gap: 5, opacity: disabled ? 0.35 : 1 }}>
-        <Icon name={icon} size={20} />
-        <Text variant="small" tone="dim" style={styles.toolLabel}>
-          {label}
-        </Text>
-      </View>
-    </Tap>
-  );
-}
-
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: color.bg, width: '100%', maxWidth: MAX_WIDTH, alignSelf: 'center' },
   header: { height: 52, flexDirection: 'row', alignItems: 'center', paddingLeft: space.s, paddingRight: space.gutter },
@@ -357,12 +376,9 @@ const styles = StyleSheet.create({
   empty: { alignItems: 'center', gap: space.s, paddingHorizontal: space.xxl },
   transport: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.gutter },
   time: { width: 80 },
-  panel: { paddingHorizontal: space.gutter, height: 112, justifyContent: 'center', gap: space.s },
-  clipHead: { flexDirection: 'row', alignItems: 'center' },
+  clipHead: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.gutter, height: 44 },
+  guide: { paddingHorizontal: space.gutter, paddingBottom: space.s },
   step: { width: 36, height: 36 },
   length: { minWidth: 48, textAlign: 'center' },
   sheet: { paddingHorizontal: space.gutter, paddingTop: space.s, paddingBottom: space.xl, gap: space.l },
-  tools: { flexDirection: 'row', paddingHorizontal: space.m, paddingBottom: space.xs },
-  tool: { flex: 1, paddingVertical: space.s },
-  toolLabel: { fontSize: 11, lineHeight: 14 },
 });

@@ -39,7 +39,7 @@ export const FEATURES: Feature[] = [
   { id: 'speed', name: 'Velocidad, volumen y encuadre', kind: 'edit', status: 'ready', phase: 2, web: true, detail: 'Clip a clip, con cámara lenta progresiva. Al cambiar la velocidad también cambia el tono del sonido.' },
   { id: 'voice', name: 'Voz en off', kind: 'edit', status: 'ready', phase: 5, web: true, detail: 'Grabas con el micrófono mientras ves el montaje. Lo demás baja solo.' },
   { id: '4k', name: 'Exportación en 4K', kind: 'edit', status: 'ready', phase: 4, web: true, detail: 'Solo aparece si tu dispositivo sabe codificarlo. En un iPhone aún no se ha medido cuánta memoria gasta.' },
-  { id: 'merge', name: 'Unión, recorte y orden', kind: 'edit', status: 'ready', phase: 1, detail: 'Vídeos y fotos en un solo archivo, sin tocar los originales.' },
+  { id: 'merge', name: 'Unión, recorte y orden', kind: 'edit', status: 'ready', phase: 1, detail: 'En la propia línea de tiempo: arrastras los bordes de un clip, o lo mantienes pulsado para moverlo. Los originales no se tocan.' },
   { id: 'track', name: 'Textos que siguen a un objeto', kind: 'ai', status: 'planned', phase: 5, detail: 'Las capas se quedan donde las pones.' },
   { id: 'highlights', name: 'Entender la escena', kind: 'ai', status: 'planned', phase: 6, detail: 'Saber qué está pasando, no solo qué aparece. Podrías pedirle cambios escribiendo.' },
 ];

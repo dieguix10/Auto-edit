@@ -3,13 +3,14 @@ import { StyleSheet, TextInput, View } from 'react-native';
 
 import { fpsOf, SMOOTH, visibleFps } from '@/core/cadence';
 import { CLIP_EFFECT_ORDER, CLIP_EFFECTS, RAMP_ORDER, RAMPS, SOUND_ORDER, SOUNDS } from '@/core/effects';
+import { seconds } from '@/core/format';
 import { visibleShare } from '@/core/framing';
 import { aspectOf } from '@/core/output';
 import { alternateWindow } from '@/core/planner';
 import { SLOWEST } from '@/core/ramp';
 import { explain } from '@/core/story';
 import { TRANSITION_ORDER, TRANSITIONS } from '@/core/styles';
-import { patchClip, setSpeed, speedOf } from '@/core/timeline';
+import { patchClip, setSpeed, sourceSpan, speedOf } from '@/core/timeline';
 import type { Clip, ClipEffect, EditSettings, Framing, MediaItem, Ramp, SfxId, TransitionKind } from '@/core/types';
 import { playSfx } from '@/data/soundTest';
 import { Button } from '@/ui/Button';
@@ -55,6 +56,8 @@ export function ClipPanel({ clip, clips, media, settings, history, log }: Props)
   const zoom = Math.max(framing.zoom, framing.toZoom ?? 1);
   const motion: Motion = framing.toZoom == null ? 'none' : framing.toZoom > framing.zoom ? 'in' : 'out';
 
+  /** Hasta dónde puede empezar el tramo sin cambiar lo que dura. */
+  const latest = media.kind === 'video' ? media.duration - sourceSpan(clip) : 0;
   const slowest = speedOf(clip) === 1 && !clip.ramp ? Infinity : visibleFps(media, speedOf(clip) * (clip.ramp ? SLOWEST : 1));
 
   const patch = (p: Partial<Clip>) => history.apply((list) => patchClip(list, clip.id, p));
@@ -179,7 +182,10 @@ export function ClipPanel({ clip, clips, media, settings, history, log }: Props)
       />
 
       {media.kind === 'video' ? (
-        <View style={{ gap: space.s }}>
+        <View style={{ gap: space.m }}>
+          {latest > 0.2 ? (
+            <Slider label="Qué parte del vídeo se ve" value={Math.min(clip.start, latest)} min={0} max={latest} step={0.05} format={(v) => `desde ${seconds(v)}`} onBegin={history.checkpoint} onChange={(start) => drag({ start })} />
+          ) : null}
           <Button label="Probar otro tramo de esta toma" icon="refresh" kind="secondary" onPress={another} />
           {noMore ? (
             <Text variant="small" tone="faint" style={{ textAlign: 'center' }}>
