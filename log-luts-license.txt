@@ -1,0 +1,90 @@
+LUT PARA APPLE LOG DE LA COMUNIDAD (log-luts.bin)
+=================================================
+
+Doce tablas de 33 puntos por lado. Entra Apple Log con primarios Rec. 2020 y sale imagen para pantalla (Rec. 709
+con curva sRGB). Se generan con tools/bake_log_luts.py, en https://github.com/dieguix10/Auto-edit
+
+
+1. PELÍCULAS: Cine 250D, Cine 500T, Portra 400, Gold 200, Ektar 100, Pro 400H, Velvia 100, Kodachrome,
+   Ektachrome
+-------------------------------------------------------------------------------------------------------------
+
+    Derived from spektrafilm by Andrea Volpato
+    https://github.com/andreavolpato/spektrafilm
+    Licensed CC BY-SA 4.0
+    Modified by gwongsam (Stillwell), https://github.com/gwongsam/stillwell-film-luts
+    Modified by AutoCut, https://github.com/dieguix10/Auto-edit
+
+Estas nueve tablas siguen con licencia CC BY-SA 4.0: puedes usarlas, compartirlas y cambiarlas si citas a sus
+autores, dices qué has cambiado y mantienes la misma licencia. Los vídeos que hagas con ellas son tuyos.
+
+    Licencia completa:                 log-luts-spektrafilm-license.txt
+    Cambios de Stillwell por película: log-luts-changelog.txt
+
+Cambios de AutoCut:
+  - Cada tabla de 65 puntos, con entrada en luz de escena ProPhoto RGB, se ha recalculado a 33 puntos con entrada
+    en Apple Log y salida para pantalla sRGB / Rec. 709.
+  - El blanco del papel, que quedaba en torno al 70 % de luz, sube al 93 %. Solo afecta a las luces.
+  - Los colores que no caben en Rec. 709 se acercan al borde bajando su saturación.
+  - No se incluyen el grano ni los efectos de borde de Stillwell.
+
+El autor de spektrafilm pide además que las LUT no se vendan como paquete de pago ni se usen para entrenar modelos
+comerciales de IA, y que el nombre spektrafilm no forme parte de la marca de un producto.
+
+Kodak, Fujifilm y los nombres de sus películas son marcas de sus dueños. Aquí solo indican qué película se simula.
+AutoCut no tiene relación con ellos, ni con spektrafilm o Stillwell, y ninguno respalda esta app.
+
+
+2. ACES 2.0
+-----------
+
+Calculada con OpenColorIO 2.6 y su configuración ACES Studio (Apple Log a pantalla sRGB, «ACES 2.0 - SDR 100 nits
+(Rec.709)»). ACES es de la Academy of Motion Picture Arts and Sciences, que no respalda esta app. OpenColorIO:
+
+Copyright Contributors to the OpenColorIO Project.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+* Redistributions of source code must retain the above copyright
+  notice, this list of conditions and the following disclaimer.
+* Redistributions in binary form must reproduce the above copyright
+  notice, this list of conditions and the following disclaimer in the
+  documentation and/or other materials provided with the distribution.
+* Neither the name of the copyright holder nor the names of its
+  contributors may be used to endorse or promote products derived from
+  this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+
+3. AgX y AgX intenso
+--------------------
+
+Idea original de Troy Sobotka (https://github.com/sobotka/AgX), con las matrices de Eary Chow para Blender. Las tablas
+siguen la versión de Google Filament (https://github.com/google/filament, filament/src/ToneMapper.cpp), que
+adapta la curva de Benjamin Wrensch (https://iolite-engine.com/blog_posts/minimal_agx_implementation).
+
+    Copyright (C) 2021 The Android Open Source Project
+
+    Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except in
+    compliance with the License. You may obtain a copy of the License at
+
+        http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing, software distributed under the License is
+    distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+
+Cambio de AutoCut: calculadas como tabla con entrada en Apple Log, y con el ajuste a Rec. 709 en Oklab en vez de
+un recorte.
