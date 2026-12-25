@@ -1,0 +1,213 @@
+===== Cine5207 =====
+2026-10-29 — S2 cine5207
+Derived from spektrafilm by Andrea Volpato, https://github.com/andreavolpato/spektrafilm
+License: CC BY-SA 4.0. Original profiles kodak_vision3_250d.json, kodak_2383.json were not modified.
+Source copies: data/spektrafilm/; upstream commit 3bb2c2d2801ff68b92019cf1dbcbb133d60832bc.
+Derivative path: original profiles -> frozen v5/S1 Burns tables and midscale anchors -> fixed M4s model -> one 11-parameter fit to this stock's black-box reference -> direct 65^3 node bake -> this package.
+Declared paper and frozen film data; cine5207 retains v5 D55 viewing and LAD 1.09/1.06/1.03; other negatives retain D50 and LAD .75/.75/.75. Selected W/O/P/V switches are recorded below. No spatial processing or dye double pass.
+Parameters: data/derived-s2/cine5207/fit-M4s.json. Input model Burns2020 and M4s couplers are unchanged from v5.
+LUT2 configuration: 65^3, w=0.25, 1024-point shaper, linear output, trilinear interpolation; log2 middle-gray-relative -9..+8 EV encoding. Neutral 4097-point L* derivative, normalized trapezoidal integration, linear resampling to 1024 points. No table smoothing or repair.
+Output is rounded to little-endian float32 in B,G,R,channel order (R fastest); float16 is IEEE binary16 rounding of float32; text .cube uses nine significant digits. Shaper is little-endian float32. Both complete delivered paths are evaluated against unquantized model output on all seven photos and fixed probes.
+
+S2 actual selected switches: {"white_mode": "W1", "operator": {"form": "O2", "k": 0.5216820961181742, "w": 0.712683715580258}, "print_mode": "P0"}
+Gates (a / b / c-prime / d): {"gates": {"a": {"value": 1.9440902892846568, "limit": 6, "passed": true}, "b": {"value": 1.3361507040745657, "limit": 3, "passed": true, "failed_rows": []}, "c_prime": {"value": 0.06495022650274862, "limit": 1.5, "passed": true}, "d": {"value": 1.2735214961256052, "limit": 1.3152805461437576, "passed": true}, "c_report_only": {"IMG_2694": {"ours_C": 20.149652778264958, "reference_C": 22.49091833519376, "old_gate_pass": true}, "IMG_5517": {"ours_C": 31.864087710350756, "reference_C": 34.24346306030246, "old_gate_pass": true}}}, "passed": true}
+Gray-axis allowance: 0.45 (original 0.30); relaxation used: True. Other budgets unchanged.
+
+S2 decision explanation: Added common O2 SDR highlight shoulder after the model: k=0.5216820961181742, w=0.712683715580258. W1 retained after EDR W0/W1 comparison. P3 was tested and globally rejected: C200 gray a/b error improves 16.8724%, below required 30%; P0 retained. Slide V candidates are not applicable.
+
+2026-10-30 — S3b (supersedes historical interpolation/selection/budget statements above)
+Interpolation: tetrahedral / 四面体; App engine contract effective 2026-10-30 (App implementation owned by reviewer).
+Selected weight: 0.5. Selection: w=0.5 first; otherwise minimum passing f16 p99.9 among 0.25/0.75.
+Budgets (tetrahedral, serialized f16 cube + f32 shaper): {"median": 0.0403022905985193, "p99": 0.16511392069894185, "p99_9": 0.24270925463724652, "chart_max": 0.44928358627003256, "neutral_max": 0.15473849654457894}
+Limits: {"median": 0.2, "p99": 0.5, "p99_9": 1.0, "chart_max": 1.0, "neutral_max": 0.3}. Gray-axis relaxation used: False.
+Previously baked tables and shapers copied byte for byte with SHA-256 verification; no rebake except new Verita model or previously missing weights.
+Photo model references and SHA: data/derived-s3b/cine5207/photo-model-references.json
+
+===== Cine5219 =====
+2026-10-29 — S3 cine5219
+Derived from spektrafilm by Andrea Volpato, https://github.com/andreavolpato/spektrafilm
+License: CC BY-SA 4.0. Original profiles kodak_vision3_500t.json, kodak_2383.json were not modified.
+Source copies: data/spektrafilm/; upstream commit 3bb2c2d2801ff68b92019cf1dbcbb133d60832bc.
+Derivative path: original profiles -> unchanged S1 Burns projection tables and midscale anchors -> fixed M4s model -> one 11-parameter fit to this stock's black-box reference -> direct 65^3 node bake -> this package.
+Declared paper and unchanged film data. Negatives: S2 final W1/P0 with frozen O2 and LAD .75/.75/.75; S2 D55/W1 Viewer for 2383, D50 StockViewer for still-photo papers. Reversal: V4 FixedWhiteViewer, unfiltered D50 white, no print stage and no output compressor. Configuration is recorded below. No spatial processing or dye double pass.
+Parameters: data/derived-s3/cine5219/fit-M4s.json. Input model Burns2020 and M4s couplers are unchanged from v5.
+LUT2 configuration: 65^3, w=0.5, 1024-point shaper, linear output, trilinear interpolation; log2 middle-gray-relative -9..+8 EV encoding. Neutral 4097-point L* derivative, normalized trapezoidal integration, linear resampling to 1024 points. No table smoothing or repair.
+Output is rounded to little-endian float32 in B,G,R,channel order (R fastest); float16 is IEEE binary16 rounding of float32; text .cube uses nine significant digits. Shaper is little-endian float32. Both complete delivered paths are evaluated against unquantized model output on all seven photos and fixed probes.
+
+S3 actual selected switches: {"white_mode": "W1", "operator": {"form": "O2", "k": 0.5216820961181742, "w": 0.712683715580258}, "print_mode": "P0"}
+Gates (a / b / c-prime): {"gates": {"a": {"value": 3.710461275599497, "limit": 6, "passed": true}, "b": {"value": 0.8389133100143198, "limit": 3, "failed_rows": [], "passed": true}, "c_prime": {"value": 0.05537388477507932, "limit": 1.5, "passed": true}}, "passed": true, "c_report_only": {"IMG_2694": {"ours_C": 18.479769118754227, "reference_C": 20.54446190323983, "old_gate_pass": true}, "IMG_5517": {"ours_C": 30.814147082935172, "reference_C": 33.69560966862465, "old_gate_pass": true}}}
+Gray-axis allowance: 0.45 (original 0.30); relaxation used: False. Other budgets unchanged.
+
+2026-10-30 — S3b (supersedes historical interpolation/selection/budget statements above)
+Interpolation: tetrahedral / 四面体; App engine contract effective 2026-10-30 (App implementation owned by reviewer).
+Selected weight: 0.5. Selection: w=0.5 first; otherwise minimum passing f16 p99.9 among 0.25/0.75.
+Budgets (tetrahedral, serialized f16 cube + f32 shaper): {"median": 0.03709891928195733, "p99": 0.15853493001550809, "p99_9": 0.20518590757635746, "chart_max": 0.3503903043924388, "neutral_max": 0.15568640937256867}
+Limits: {"median": 0.2, "p99": 0.5, "p99_9": 1.0, "chart_max": 1.0, "neutral_max": 0.3}. Gray-axis relaxation used: False.
+Previously baked tables and shapers copied byte for byte with SHA-256 verification; no rebake except new Verita model or previously missing weights.
+Photo model references and SHA: data/derived-s3b/cine5219/photo-model-references.json
+
+===== Portra400 =====
+2026-10-29 — S2 portra400
+Derived from spektrafilm by Andrea Volpato, https://github.com/andreavolpato/spektrafilm
+License: CC BY-SA 4.0. Original profiles kodak_portra_400.json, kodak_portra_endura.json were not modified.
+Source copies: data/spektrafilm/; upstream commit 3bb2c2d2801ff68b92019cf1dbcbb133d60832bc.
+Derivative path: original profiles -> frozen v5/S1 Burns tables and midscale anchors -> fixed M4s model -> one 11-parameter fit to this stock's black-box reference -> direct 65^3 node bake -> this package.
+Declared paper and frozen film data; cine5207 retains v5 D55 viewing and LAD 1.09/1.06/1.03; other negatives retain D50 and LAD .75/.75/.75. Selected W/O/P/V switches are recorded below. No spatial processing or dye double pass.
+Parameters: data/derived-s2/portra400/fit-M4s.json. Input model Burns2020 and M4s couplers are unchanged from v5.
+LUT2 configuration: 65^3, w=0.5, 1024-point shaper, linear output, trilinear interpolation; log2 middle-gray-relative -9..+8 EV encoding. Neutral 4097-point L* derivative, normalized trapezoidal integration, linear resampling to 1024 points. No table smoothing or repair.
+Output is rounded to little-endian float32 in B,G,R,channel order (R fastest); float16 is IEEE binary16 rounding of float32; text .cube uses nine significant digits. Shaper is little-endian float32. Both complete delivered paths are evaluated against unquantized model output on all seven photos and fixed probes.
+
+S2 actual selected switches: {"white_mode": "W1", "operator": {"form": "O2", "k": 0.5216820961181742, "w": 0.712683715580258}, "print_mode": "P0"}
+Gates (a / b / c-prime / d): {"gates": {"a": {"value": 2.159492447103189, "limit": 6, "passed": true}, "b": {"value": 0.7451669857542385, "limit": 3, "passed": true, "failed_rows": []}, "c_prime": {"value": 0.3833349843119116, "limit": 1.5, "passed": true}, "d": {"value": 0.8701062495335361, "limit": 0.8592966439743225, "passed": false}, "c_report_only": {"IMG_2694": {"ours_C": 22.20937099830612, "reference_C": 24.172655568637147, "old_gate_pass": true}, "IMG_5517": {"ours_C": 35.54007359412397, "reference_C": 37.88223203469559, "old_gate_pass": true}}}, "passed": false}
+Gray-axis allowance: 0.45 (original 0.30); relaxation used: False. Other budgets unchanged.
+
+S2 decision explanation: Added common O2 SDR highlight shoulder after the model: k=0.5216820961181742, w=0.712683715580258. W1 retained after EDR W0/W1 comparison. P3 was tested and globally rejected: C200 gray a/b error improves 16.8724%, below required 30%; P0 retained. Slide V candidates are not applicable.
+
+2026-10-30 — S3b (supersedes historical interpolation/selection/budget statements above)
+Interpolation: tetrahedral / 四面体; App engine contract effective 2026-10-30 (App implementation owned by reviewer).
+Selected weight: 0.5. Selection: w=0.5 first; otherwise minimum passing f16 p99.9 among 0.25/0.75.
+Budgets (tetrahedral, serialized f16 cube + f32 shaper): {"median": 0.04166266522942469, "p99": 0.17813539562780797, "p99_9": 0.24963206845715258, "chart_max": 0.5652143345571582, "neutral_max": 0.12222579823244376}
+Limits: {"median": 0.2, "p99": 0.5, "p99_9": 1.0, "chart_max": 1.0, "neutral_max": 0.3}. Gray-axis relaxation used: False.
+Previously baked tables and shapers copied byte for byte with SHA-256 verification; no rebake except new Verita model or previously missing weights.
+Photo model references and SHA: data/derived-s3b/portra400/photo-model-references.json
+
+===== Gold200 =====
+2026-10-29 — S2 gold200
+Derived from spektrafilm by Andrea Volpato, https://github.com/andreavolpato/spektrafilm
+License: CC BY-SA 4.0. Original profiles kodak_gold_200.json, kodak_portra_endura.json were not modified.
+Source copies: data/spektrafilm/; upstream commit 3bb2c2d2801ff68b92019cf1dbcbb133d60832bc.
+Derivative path: original profiles -> frozen v5/S1 Burns tables and midscale anchors -> fixed M4s model -> one 11-parameter fit to this stock's black-box reference -> direct 65^3 node bake -> this package.
+Declared paper and frozen film data; cine5207 retains v5 D55 viewing and LAD 1.09/1.06/1.03; other negatives retain D50 and LAD .75/.75/.75. Selected W/O/P/V switches are recorded below. No spatial processing or dye double pass.
+Parameters: data/derived-s2/gold200/fit-M4s.json. Input model Burns2020 and M4s couplers are unchanged from v5.
+LUT2 configuration: 65^3, w=0.5, 1024-point shaper, linear output, trilinear interpolation; log2 middle-gray-relative -9..+8 EV encoding. Neutral 4097-point L* derivative, normalized trapezoidal integration, linear resampling to 1024 points. No table smoothing or repair.
+Output is rounded to little-endian float32 in B,G,R,channel order (R fastest); float16 is IEEE binary16 rounding of float32; text .cube uses nine significant digits. Shaper is little-endian float32. Both complete delivered paths are evaluated against unquantized model output on all seven photos and fixed probes.
+
+S2 actual selected switches: {"white_mode": "W1", "operator": {"form": "O2", "k": 0.5216820961181742, "w": 0.712683715580258}, "print_mode": "P0"}
+Gates (a / b / c-prime / d): {"gates": {"a": {"value": 1.9761834021316926, "limit": 6, "passed": true}, "b": {"value": 0.563508732859205, "limit": 3, "passed": true, "failed_rows": []}, "c_prime": {"value": 0.20083451546887332, "limit": 1.5, "passed": true}, "d": {"value": 0.7251980239317217, "limit": 0.7294594398157832, "passed": true}, "c_report_only": {"IMG_2694": {"ours_C": 23.822037314282717, "reference_C": 26.987493408983532, "old_gate_pass": false}, "IMG_5517": {"ours_C": 35.403035208919306, "reference_C": 39.09810681273596, "old_gate_pass": false}}}, "passed": true}
+Gray-axis allowance: 0.45 (original 0.30); relaxation used: True. Other budgets unchanged.
+
+S2 decision explanation: Added common O2 SDR highlight shoulder after the model: k=0.5216820961181742, w=0.712683715580258. W1 retained after EDR W0/W1 comparison. P3 was tested and globally rejected: C200 gray a/b error improves 16.8724%, below required 30%; P0 retained. Slide V candidates are not applicable.
+
+2026-10-30 — S3b (supersedes historical interpolation/selection/budget statements above)
+Interpolation: tetrahedral / 四面体; App engine contract effective 2026-10-30 (App implementation owned by reviewer).
+Selected weight: 0.5. Selection: w=0.5 first; otherwise minimum passing f16 p99.9 among 0.25/0.75.
+Budgets (tetrahedral, serialized f16 cube + f32 shaper): {"median": 0.03942663298874641, "p99": 0.1873216813862206, "p99_9": 0.290479078998332, "chart_max": 0.5720996148530794, "neutral_max": 0.15882935682111027}
+Limits: {"median": 0.2, "p99": 0.5, "p99_9": 1.0, "chart_max": 1.0, "neutral_max": 0.3}. Gray-axis relaxation used: False.
+Previously baked tables and shapers copied byte for byte with SHA-256 verification; no rebake except new Verita model or previously missing weights.
+Photo model references and SHA: data/derived-s3b/gold200/photo-model-references.json
+
+===== Ektar100 =====
+2026-10-29 — S3 ektar100
+Derived from spektrafilm by Andrea Volpato, https://github.com/andreavolpato/spektrafilm
+License: CC BY-SA 4.0. Original profiles kodak_ektar_100.json, kodak_portra_endura.json were not modified.
+Source copies: data/spektrafilm/; upstream commit 3bb2c2d2801ff68b92019cf1dbcbb133d60832bc.
+Derivative path: original profiles -> unchanged S1 Burns projection tables and midscale anchors -> fixed M4s model -> one 11-parameter fit to this stock's black-box reference -> direct 65^3 node bake -> this package.
+Declared paper and unchanged film data. Negatives: S2 final W1/P0 with frozen O2, D50 and LAD .75/.75/.75. Reversal: V4 FixedWhiteViewer, unfiltered D50 white, no print stage and no output compressor. Configuration is recorded below. No spatial processing or dye double pass.
+Parameters: data/derived-s3/ektar100/fit-M4s.json. Input model Burns2020 and M4s couplers are unchanged from v5.
+LUT2 configuration: 65^3, w=0.25, 1024-point shaper, linear output, trilinear interpolation; log2 middle-gray-relative -9..+8 EV encoding. Neutral 4097-point L* derivative, normalized trapezoidal integration, linear resampling to 1024 points. No table smoothing or repair.
+Output is rounded to little-endian float32 in B,G,R,channel order (R fastest); float16 is IEEE binary16 rounding of float32; text .cube uses nine significant digits. Shaper is little-endian float32. Both complete delivered paths are evaluated against unquantized model output on all seven photos and fixed probes.
+
+S3 actual selected switches: {"white_mode": "W1", "operator": {"form": "O2", "k": 0.5216820961181742, "w": 0.712683715580258}, "print_mode": "P0"}
+Gates (a / b / c-prime): {"gates": {"a": {"value": 2.9998121454998583, "limit": 6, "passed": true}, "b": {"value": 0.8954092806678702, "limit": 3, "failed_rows": [], "passed": true}, "c_prime": {"value": 0.4398978234289075, "limit": 1.5, "passed": true}}, "passed": true, "c_report_only": {"IMG_2694": {"ours_C": 26.152706742394237, "reference_C": 28.92956086573347, "old_gate_pass": true}, "IMG_5517": {"ours_C": 39.65120381062596, "reference_C": 42.43487913247713, "old_gate_pass": true}}}
+Gray-axis allowance: 0.45 (original 0.30); relaxation used: True. Other budgets unchanged.
+
+2026-10-30 — S3b (supersedes historical interpolation/selection/budget statements above)
+Interpolation: tetrahedral / 四面体; App engine contract effective 2026-10-30 (App implementation owned by reviewer).
+Selected weight: 0.5. Selection: w=0.5 first; otherwise minimum passing f16 p99.9 among 0.25/0.75.
+Budgets (tetrahedral, serialized f16 cube + f32 shaper): {"median": 0.04523675241065549, "p99": 0.19500453037999285, "p99_9": 0.300735770200935, "chart_max": 0.9013845255795997, "neutral_max": 0.1402280906160889}
+Limits: {"median": 0.2, "p99": 0.5, "p99_9": 1.0, "chart_max": 1.0, "neutral_max": 0.3}. Gray-axis relaxation used: False.
+Previously baked tables and shapers copied byte for byte with SHA-256 verification; no rebake except new Verita model or previously missing weights.
+Photo model references and SHA: data/derived-s3b/ektar100/photo-model-references.json
+
+===== Pro400H =====
+2026-10-29 — S3 pro400h
+Derived from spektrafilm by Andrea Volpato, https://github.com/andreavolpato/spektrafilm
+License: CC BY-SA 4.0. Original profiles fujifilm_pro_400h.json, fujifilm_crystal_archive_typeii.json were not modified.
+Source copies: data/spektrafilm/; upstream commit 3bb2c2d2801ff68b92019cf1dbcbb133d60832bc.
+Derivative path: original profiles -> unchanged S1 Burns projection tables and midscale anchors -> fixed M4s model -> one 11-parameter fit to this stock's black-box reference -> direct 65^3 node bake -> this package.
+Declared paper and unchanged film data. Negatives: S2 final W1/P0 with frozen O2 and LAD .75/.75/.75; S2 D55/W1 Viewer for 2383, D50 StockViewer for still-photo papers. Reversal: V4 FixedWhiteViewer, unfiltered D50 white, no print stage and no output compressor. Configuration is recorded below. No spatial processing or dye double pass.
+Parameters: data/derived-s3/pro400h/fit-M4s.json. Input model Burns2020 and M4s couplers are unchanged from v5.
+LUT2 configuration: 65^3, w=0.5, 1024-point shaper, linear output, trilinear interpolation; log2 middle-gray-relative -9..+8 EV encoding. Neutral 4097-point L* derivative, normalized trapezoidal integration, linear resampling to 1024 points. No table smoothing or repair.
+Output is rounded to little-endian float32 in B,G,R,channel order (R fastest); float16 is IEEE binary16 rounding of float32; text .cube uses nine significant digits. Shaper is little-endian float32. Both complete delivered paths are evaluated against unquantized model output on all seven photos and fixed probes.
+
+S3 actual selected switches: {"white_mode": "W1", "operator": {"form": "O2", "k": 0.5216820961181742, "w": 0.712683715580258}, "print_mode": "P0"}
+Gates (a / b / c-prime): {"gates": {"a": {"value": 2.2920510927320574, "limit": 6, "passed": true}, "b": {"value": 0.7939958919252632, "limit": 3, "failed_rows": [], "passed": true}, "c_prime": {"value": 0.07675911506528976, "limit": 1.5, "passed": true}}, "passed": true, "c_report_only": {"IMG_2694": {"ours_C": 22.57810423822078, "reference_C": 25.58720913884919, "old_gate_pass": false}, "IMG_5517": {"ours_C": 33.800882724561475, "reference_C": 37.052226920632876, "old_gate_pass": false}}}
+Gray-axis allowance: 0.45 (original 0.30); relaxation used: False. Other budgets unchanged.
+
+2026-10-30 — S3b (supersedes historical interpolation/selection/budget statements above)
+Interpolation: tetrahedral / 四面体; App engine contract effective 2026-10-30 (App implementation owned by reviewer).
+Selected weight: 0.5. Selection: w=0.5 first; otherwise minimum passing f16 p99.9 among 0.25/0.75.
+Budgets (tetrahedral, serialized f16 cube + f32 shaper): {"median": 0.03772392681712142, "p99": 0.20147619153131474, "p99_9": 0.3133962722390517, "chart_max": 0.8799139748005299, "neutral_max": 0.1611692061843975}
+Limits: {"median": 0.2, "p99": 0.5, "p99_9": 1.0, "chart_max": 1.0, "neutral_max": 0.3}. Gray-axis relaxation used: False.
+Previously baked tables and shapers copied byte for byte with SHA-256 verification; no rebake except new Verita model or previously missing weights.
+Photo model references and SHA: data/derived-s3b/pro400h/photo-model-references.json
+
+===== Velvia100 =====
+2026-10-29 — S3 velvia100
+Derived from spektrafilm by Andrea Volpato, https://github.com/andreavolpato/spektrafilm
+License: CC BY-SA 4.0. Original profiles fujifilm_velvia_100.json were not modified.
+Source copies: data/spektrafilm/; upstream commit 3bb2c2d2801ff68b92019cf1dbcbb133d60832bc.
+Derivative path: original profiles -> unchanged S1 Burns projection tables and midscale anchors -> fixed M4s model -> one 11-parameter fit to this stock's black-box reference -> direct 65^3 node bake -> this package.
+Declared paper and unchanged film data. Negatives: S2 final W1/P0 with frozen O2 and LAD .75/.75/.75; S2 D55/W1 Viewer for 2383, D50 StockViewer for still-photo papers. Reversal: V4 FixedWhiteViewer, unfiltered D50 white, no print stage and no output compressor. Configuration is recorded below. No spatial processing or dye double pass.
+Parameters: data/derived-s3/velvia100/fit-M4s.json. Input model Burns2020 and M4s couplers are unchanged from v5.
+LUT2 configuration: 65^3, w=0.5, 1024-point shaper, linear output, trilinear interpolation; log2 middle-gray-relative -9..+8 EV encoding. Neutral 4097-point L* derivative, normalized trapezoidal integration, linear resampling to 1024 points. No table smoothing or repair.
+Output is rounded to little-endian float32 in B,G,R,channel order (R fastest); float16 is IEEE binary16 rounding of float32; text .cube uses nine significant digits. Shaper is little-endian float32. Both complete delivered paths are evaluated against unquantized model output on all seven photos and fixed probes.
+
+S3 actual selected switches: {"white_mode": "W1", "operator": null, "print_mode": "P0", "view_mode": "V4"}
+Gates (a / b / c-prime): {"gates": {"a": {"value": 3.2508673851940744, "limit": 6, "passed": true}, "b": {"value": 1.8165585552436596, "limit": 3, "failed_rows": [], "passed": true}, "c_prime": {"value": 0.7712320954253293, "limit": 1.5, "passed": true}}, "passed": true, "c_report_only": {"IMG_2694": {"ours_C": 22.76408498995764, "reference_C": 25.87519814555401, "old_gate_pass": false}, "IMG_5517": {"ours_C": 30.34294498848917, "reference_C": 33.84220489155798, "old_gate_pass": false}}}
+Gray-axis allowance: 0.45 (original 0.30); relaxation used: False. Other budgets unchanged.
+
+2026-10-30 — S3b (supersedes historical interpolation/selection/budget statements above)
+Interpolation: tetrahedral / 四面体; App engine contract effective 2026-10-30 (App implementation owned by reviewer).
+Selected weight: 0.5. Selection: w=0.5 first; otherwise minimum passing f16 p99.9 among 0.25/0.75.
+Budgets (tetrahedral, serialized f16 cube + f32 shaper): {"median": 0.030363368054786424, "p99": 0.19468222843116634, "p99_9": 0.2699887348231119, "chart_max": 0.6102818854838783, "neutral_max": 0.1793830733903096}
+Limits: {"median": 0.2, "p99": 0.5, "p99_9": 1.0, "chart_max": 1.0, "neutral_max": 0.3}. Gray-axis relaxation used: False.
+Previously baked tables and shapers copied byte for byte with SHA-256 verification; no rebake except new Verita model or previously missing weights.
+Photo model references and SHA: data/derived-s3b/velvia100/photo-model-references.json
+
+===== Chroma64 =====
+2026-10-29 — S2 chroma64
+Derived from spektrafilm by Andrea Volpato, https://github.com/andreavolpato/spektrafilm
+License: CC BY-SA 4.0. Original profiles kodak_kodachrome_64.json were not modified.
+Source copies: data/spektrafilm/; upstream commit 3bb2c2d2801ff68b92019cf1dbcbb133d60832bc.
+Derivative path: original profiles -> frozen v5/S1 Burns tables and midscale anchors -> fixed M4s model -> one 11-parameter fit to this stock's black-box reference -> direct 65^3 node bake -> this package.
+Declared paper and frozen film data; cine5207 retains v5 D55 viewing and LAD 1.09/1.06/1.03; other negatives retain D50 and LAD .75/.75/.75. Selected W/O/P/V switches are recorded below. No spatial processing or dye double pass.
+Parameters: data/derived-s2/chroma64/fit-M4s.json. Input model Burns2020 and M4s couplers are unchanged from v5.
+LUT2 configuration: 65^3, w=0.5, 1024-point shaper, linear output, trilinear interpolation; log2 middle-gray-relative -9..+8 EV encoding. Neutral 4097-point L* derivative, normalized trapezoidal integration, linear resampling to 1024 points. No table smoothing or repair.
+Output is rounded to little-endian float32 in B,G,R,channel order (R fastest); float16 is IEEE binary16 rounding of float32; text .cube uses nine significant digits. Shaper is little-endian float32. Both complete delivered paths are evaluated against unquantized model output on all seven photos and fixed probes.
+
+S2 actual selected switches: {"view_mode": "V4 (fixed D50 white)"}
+Gates (a / b / c-prime / d): {"a": {"value": 2.477187029677368, "limit": 6, "passed": true}, "b": {"value": 1.3691277913498254, "limit": 3, "passed": true}, "c_prime": {"value": 0.3000904903256121, "limit": 1.5, "passed": true}, "d": {"value": 1.0557755324946847, "limit": 1.8751814716473059, "passed": true}}
+Gray-axis allowance: 0.45 (original 0.30); relaxation used: True. Other budgets unchanged.
+
+2026-10-30 — S3b (supersedes historical interpolation/selection/budget statements above)
+Interpolation: tetrahedral / 四面体; App engine contract effective 2026-10-30 (App implementation owned by reviewer).
+Selected weight: 0.5. Selection: w=0.5 first; otherwise minimum passing f16 p99.9 among 0.25/0.75.
+Budgets (tetrahedral, serialized f16 cube + f32 shaper): {"median": 0.030164517027376193, "p99": 0.11965006197416624, "p99_9": 0.1616760813390954, "chart_max": 0.5126559593416674, "neutral_max": 0.157233409084535}
+Limits: {"median": 0.2, "p99": 0.5, "p99_9": 1.0, "chart_max": 1.0, "neutral_max": 0.3}. Gray-axis relaxation used: False.
+Previously baked tables and shapers copied byte for byte with SHA-256 verification; no rebake except new Verita model or previously missing weights.
+Photo model references and SHA: data/derived-s3b/chroma64/photo-model-references.json
+
+===== Ektachrome100 =====
+2026-10-29 — S3 ektachrome100
+Derived from spektrafilm by Andrea Volpato, https://github.com/andreavolpato/spektrafilm
+License: CC BY-SA 4.0. Original profiles kodak_ektachrome_100.json were not modified.
+Source copies: data/spektrafilm/; upstream commit 3bb2c2d2801ff68b92019cf1dbcbb133d60832bc.
+Derivative path: original profiles -> unchanged S1 Burns projection tables and midscale anchors -> fixed M4s model -> one 11-parameter fit to this stock's black-box reference -> direct 65^3 node bake -> this package.
+Declared paper and unchanged film data. Negatives: S2 final W1/P0 with frozen O2 and LAD .75/.75/.75; S2 D55/W1 Viewer for 2383, D50 StockViewer for still-photo papers. Reversal: V4 FixedWhiteViewer, unfiltered D50 white, no print stage and no output compressor. Configuration is recorded below. No spatial processing or dye double pass.
+Parameters: data/derived-s3/ektachrome100/fit-M4s.json. Input model Burns2020 and M4s couplers are unchanged from v5.
+LUT2 configuration: 65^3, w=0.5, 1024-point shaper, linear output, trilinear interpolation; log2 middle-gray-relative -9..+8 EV encoding. Neutral 4097-point L* derivative, normalized trapezoidal integration, linear resampling to 1024 points. No table smoothing or repair.
+Output is rounded to little-endian float32 in B,G,R,channel order (R fastest); float16 is IEEE binary16 rounding of float32; text .cube uses nine significant digits. Shaper is little-endian float32. Both complete delivered paths are evaluated against unquantized model output on all seven photos and fixed probes.
+
+S3 actual selected switches: {"white_mode": "W1", "operator": null, "print_mode": "P0", "view_mode": "V4"}
+Gates (a / b / c-prime): {"gates": {"a": {"value": 2.233356836619522, "limit": 6, "passed": true}, "b": {"value": 1.2137083975497447, "limit": 3, "failed_rows": [], "passed": true}, "c_prime": {"value": 0.5075081512332993, "limit": 1.5, "passed": true}}, "passed": true, "c_report_only": {"IMG_2694": {"ours_C": 17.065527337171503, "reference_C": 19.521921774254427, "old_gate_pass": true}, "IMG_5517": {"ours_C": 25.840420376643394, "reference_C": 27.987801605739435, "old_gate_pass": true}}}
+Gray-axis allowance: 0.45 (original 0.30); relaxation used: True. Other budgets unchanged.
+
+2026-10-30 — S3b (supersedes historical interpolation/selection/budget statements above)
+Interpolation: tetrahedral / 四面体; App engine contract effective 2026-10-30 (App implementation owned by reviewer).
+Selected weight: 0.5. Selection: w=0.5 first; otherwise minimum passing f16 p99.9 among 0.25/0.75.
+Budgets (tetrahedral, serialized f16 cube + f32 shaper): {"median": 0.029231148378252456, "p99": 0.14158964179340855, "p99_9": 0.2043298634419572, "chart_max": 0.35604798354300177, "neutral_max": 0.17655548494737164}
+Limits: {"median": 0.2, "p99": 0.5, "p99_9": 1.0, "chart_max": 1.0, "neutral_max": 0.3}. Gray-axis relaxation used: False.
+Previously baked tables and shapers copied byte for byte with SHA-256 verification; no rebake except new Verita model or previously missing weights.
+Photo model references and SHA: data/derived-s3b/ektachrome100/photo-model-references.json
+

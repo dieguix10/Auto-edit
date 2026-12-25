@@ -1,6 +1,6 @@
 import { captionLines, lineLetters } from '@/core/captions';
 import { resolveGrade, type Lut } from '@/core/color';
-import { logMark, logMedia, logStage } from '@/core/log';
+import { logMark, logMedia, logRef, logStage } from '@/core/log';
 import { matchGains } from '@/core/match';
 import { beatTimes } from '@/core/music';
 import { aspectOf } from '@/core/output';
@@ -26,11 +26,12 @@ export interface Sources {
 export async function composeMontage(clips: Clip[], media: MediaItem[], settings: EditSettings, sources: Sources): Promise<Montage> {
   const { music, color, design, overlays, captions } = settings;
   const pictures = overlays.flatMap((o) => (o.kind === 'image' && o.ref ? [o.ref] : []));
-  const [uris, musicUri, table, ownLog, images, voice] = await Promise.all([
+  const logFile = logRef(color.log);
+  const [uris, musicUri, table, logTable, images, voice] = await Promise.all([
     Promise.all(media.map(async (m) => [m.id, await sources.resolveUri(m.ref)] as const)).then((pairs) => new Map(pairs)),
     music?.ref ? sources.resolveUri(music.ref) : music?.track ? sources.trackUri(music.track) : null,
     color.lut ? sources.loadLut(color.lut.ref).catch(() => null) : null,
-    color.log?.id === 'own' && color.log.own ? sources.loadLut(color.log.own.ref).catch(() => null) : null,
+    logFile ? sources.loadLut(logFile).catch(() => null) : null,
     Promise.all(pictures.map(async (ref) => [ref, await sources.resolveUri(ref)] as const)).then((pairs) => Object.fromEntries(pairs)),
     Promise.all(settings.voice.map(async ({ ref, start, duration, volume }) => ({ uri: await sources.resolveUri(ref), start, duration, volume }))),
   ]);
@@ -73,7 +74,7 @@ export async function composeMontage(clips: Clip[], media: MediaItem[], settings
     images,
     grade: resolveGrade(color),
     lut: table ? { table, amount: color.amount } : null,
-    log: logStage(color, shots.map((s) => s.log ?? 0), ownLog),
+    log: logStage(color, shots.map((s) => s.log ?? 0), logTable),
     music: music && musicUri ? { uri: musicUri, start: music.start, duration: music.duration, volume: music.volume } : null,
     duck: music && settings.duck ? duckCurve(shots.map((s, i) => ({ ...s, profile: byId.get(clips[i].mediaId)?.sound }))) : null,
     cues: placeSounds({ clips, offsets: clipOffsets(clips), edges, design, hasTitle: title != null }),

@@ -202,7 +202,7 @@ export default function NewProject() {
             ))}
           </View>
         )}
-        {inLog ? <Notice title="Grabado en Apple Log">Se le pondrá la LUT «Natural» para que no se vea gris. En Color puedes elegir entre nueve.</Notice> : null}
+        {inLog ? <Notice title="Grabado en Apple Log">Se le pondrá la LUT «Natural» para que no se vea gris. En Color hay veinte más.</Notice> : null}
         {handover === 'waiting' ? (
           <Notice title="Esperando a que el iPhone entregue el vídeo">
             Los que grabas con la cámara los prepara antes de dárselos a AutoCut. Si es largo o en 4K puede tardar un minuto o más: no cambies de app.

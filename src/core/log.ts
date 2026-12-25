@@ -1,4 +1,5 @@
 import type { Lut } from './color';
+import { isOpenLut, OPEN_LUTS } from './openLuts';
 import type { ColorSettings, LogLutId, MediaItem } from './types';
 
 /**
@@ -281,7 +282,7 @@ function look({ size, data }: Lut, rgb: Rgb): Rgb {
 const owned = new WeakMap<Lut, Map<string, Lut>>();
 
 /**
- * La misma tabla para una LUT del usuario hecha para Apple Log. Recibe la imagen gris tal como la grabó la cámara;
+ * La misma tabla para una LUT que viene de un archivo: del usuario o de la comunidad. Recibe la imagen gris tal como la grabó la cámara;
  * la exposición se cambia sobre la luz y se vuelve a Log antes de consultarla.
  */
 export function ownTable(own: Lut, amount = 1, { cast = 0, gain = NEUTRAL }: { cast?: number; gain?: Rgb } = {}): Lut {
@@ -320,13 +321,13 @@ export function ownTable(own: Lut, amount = 1, { cast = 0, gain = NEUTRAL }: { c
 export function logStage(
   color: Pick<ColorSettings, 'log' | 'exposure' | 'warmth'>,
   marks: Iterable<number>,
-  /** La LUT importada, ya leída. Si falta su archivo se usa «Natural», que al menos no deja la imagen gris. */
-  own: Lut | null = null,
+  /** La LUT de `logRef`, ya leída. Si falta su archivo se usa «Natural», que al menos no deja la imagen gris. */
+  file: Lut | null = null,
 ): LogStage | null {
   if (!color.log) return null;
   const { id, amount } = color.log;
   const { gain, exposure, warmth } = logGain(color);
-  const tableFor = (cast: number) => (id !== 'own' ? logTable(id, amount, { cast, gain }) : own ? ownTable(own, amount, { cast, gain }) : logTable('natural', 1, { cast, gain }));
+  const tableFor = (cast: number) => (id !== 'own' && !isOpenLut(id) ? logTable(id, amount, { cast, gain }) : file ? ownTable(file, amount, { cast, gain }) : logTable('natural', 1, { cast, gain }));
   const tables = Object.fromEntries([...new Set(marks)].filter((m) => m > 0).map((m) => [m, tableFor(m - 1)]));
   return Object.keys(tables).length > 0 ? { tables, exposure, warmth } : null;
 }
@@ -362,7 +363,17 @@ export function isAppleLog(space: { primaries?: string | null; transfer?: string
   return space?.primaries === 'bt2020' && space.transfer == null;
 }
 
-export const logName = ({ id, own }: NonNullable<ColorSettings['log']>): string => (id === 'own' ? (own?.name ?? LOG_LUTS.natural.name) : LOG_LUTS[id].name);
+export const logName = ({ id, own }: NonNullable<ColorSettings['log']>): string =>
+  id === 'own' ? (own?.name ?? LOG_LUTS.natural.name) : isOpenLut(id) ? OPEN_LUTS[id].name : LOG_LUTS[id].name;
+
+const OPEN = 'open:';
+/** Archivo del que sale una LUT de Log, o null si la calcula la app. */
+export const logRef = (log: ColorSettings['log']): string | null => (!log ? null : log.id === 'own' ? (log.own?.ref ?? null) : isOpenLut(log.id) ? OPEN + log.id : null);
+/** Al revés: cuál de la comunidad es, o null si es un archivo del usuario. */
+export const openRef = (ref: string) => {
+  const id = ref.startsWith(OPEN) ? ref.slice(OPEN.length) : '';
+  return isOpenLut(id) ? id : null;
+};
 
 /** Archivos a los que se aplica la LUT: los marcados como Log y, si no hay ninguno marcado, todos los vídeos. */
 export function logMedia(media: MediaItem[]): Set<string> {

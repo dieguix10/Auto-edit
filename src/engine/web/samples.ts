@@ -1,6 +1,6 @@
 import { DEFAULT_COLOR, resolveGrade } from '@/core/color';
 import { NO_EFFECTS } from '@/core/effects';
-import { logStage } from '@/core/log';
+import { logRef, logStage } from '@/core/log';
 import { plainScene, type Scene } from '@/core/scene';
 import type { ColorSettings, EffectSettings, TitleSettings } from '@/core/types';
 import { loadLut } from '@/data/lut';
@@ -69,8 +69,11 @@ async function paint(image: string, size: Size, variants: [string, Variant][], {
       const effects = { ...NO_EFFECTS, ...over };
       const montage = { title, overlays: [], effects, shots: [{ date: null }], beat: null } as unknown as Montage;
       const lut = color?.log === undefined ? chosen : color.log;
-      const own = lut?.id === 'own' && lut.own ? await loadLut(lut.own.ref).catch(() => null) : null;
-      const log = logStage({ log: lut, exposure: 0, warmth: 0 }, [mark], own);
+      const ref = logRef(lut);
+      const file = ref ? await loadLut(ref).catch(() => null) : null;
+      // Sin su archivo, la muestra enseñaría otra cosa.
+      if (ref && !file) continue;
+      const log = logStage({ log: lut, exposure: 0, warmth: 0 }, [mark], file);
       const now: Scene = { ...scene, layer: { ...scene.layer, log: log ? mark : 0 }, warp: { ...scene.warp, glow: effects.glow }, title: title && { age: 9, left: 9 } };
       painter.setLook({ grade: resolveGrade({ ...DEFAULT_COLOR, ...color }), lut: null, log, effects, fit: 'fill' });
       painter.draw({ scene: now, main, under: null, overlay: overlay.draw(now, montage, time), time });

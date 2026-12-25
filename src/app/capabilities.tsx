@@ -35,6 +35,12 @@ export default function Capabilities() {
       <Section title="Pendiente">
         <List items={planned} planned />
       </Section>
+      {engine.canColor ? (
+        <Text variant="small" tone="faint">
+          Las LUT de película de la comunidad derivan de spektrafilm, de Andrea Volpato (github.com/andreavolpato/spektrafilm), a través de Stillwell, de gwongsam, con licencia CC BY-SA 4.0 y adaptadas a Apple Log. ACES
+          2.0 se calcula con OpenColorIO. AgX es de Troy Sobotka y Eary Chow, en la versión de Filament. Los nombres de película son marcas de sus dueños y solo indican qué se simula.
+        </Text>
+      ) : null}
       {engine.speech ? (
         <Text variant="small" tone="faint">
           Los subtítulos usan un modelo de voz FastConformer de NVIDIA NeMo, con licencia CC BY 4.0, reducido a 4 bits para que quepa en un móvil.

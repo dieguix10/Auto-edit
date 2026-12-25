@@ -1,4 +1,5 @@
 import { createId } from '@/core/id';
+import { logName, logRef } from '@/core/log';
 import { outputSize, videoBitrate } from '@/core/output';
 import type { ExportRecord, FrameRate, Project, Quality, Resolution } from '@/core/types';
 import { EngineError, type TaskOptions, type VideoEngine } from '@/engine/types';
@@ -26,6 +27,13 @@ export async function exportMontage(
   const missing = montage.shots.findIndex((s) => !s.uri);
   if (missing >= 0) {
     throw new EngineError('unreadable', `Falta el archivo original del clip ${missing + 1}. Elimínalo del montaje para poder exportar.`);
+  }
+  // La vista previa se apaña con «Natural», pero un vídeo terminado no puede salir con otro color sin decirlo.
+  const { log } = project.settings.color;
+  const lut = montage.log ? logRef(log) : null;
+  if (log && lut && !(await store.loadLut(lut).catch(() => null))) {
+    const fix = log.id === 'own' ? 'Impórtala otra vez o elige otra.' : 'Comprueba la conexión o elige otra.';
+    throw new EngineError('failed', `No se ha podido abrir la LUT «${logName(log)}». ${fix}`);
   }
   const { fps, quality } = options;
   const output = await engine.render({ width, height, fps, bitrate: videoBitrate(width, height, fps, quality), montage }, task);

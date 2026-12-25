@@ -51,7 +51,7 @@ El motor sabe hacer cuatro cosas: `probe` (qué es este archivo), `analyze` (med
 
 **Una sola descripción de la imagen.** `core/scene.ts` dice qué se ve en cada instante: plano, encuadre, movimiento, transición, texto y capas. La vista previa y la exportación dibujan esa misma escena con el mismo compositor (WebGL 2), así que lo que ves es lo que sale. El reloj de la vista previa es el del sonido: si el móvil se retrasa, salta fotogramas, no se desincroniza.
 
-**Apple Log.** `core/log.ts` guarda la curva publicada por Apple y las nueve recetas, y calcula con ellas una tabla de 33 puntos por lado. Se aplica antes que todo lo demás y solo a los planos marcados como Log; dentro van también la exposición y la temperatura del usuario, que así actúan sobre la luz de la escena. Un archivo se reconoce por sus metadatos (Rec. 2020 con la curva sin declarar) y se puede marcar a mano. Cada navegador entrega esos colores a su manera: `engine/web/logCast.ts` lo mide con una carta conocida de 2 kB y la tabla lo deshace. La imagen se procesa a 8 bits por canal.
+**Apple Log.** `core/log.ts` guarda la curva publicada por Apple y las nueve recetas, y calcula con ellas una tabla de 33 puntos por lado. Se aplica antes que todo lo demás y solo a los planos marcados como Log; dentro van también la exposición y la temperatura del usuario, que así actúan sobre la luz de la escena. Un archivo se reconoce por sus metadatos (Rec. 2020 con la curva sin declarar) y se puede marcar a mano. Cada navegador entrega esos colores a su manera: `engine/web/logCast.ts` lo mide con una carta conocida de 2 kB y la tabla lo deshace. La imagen se procesa a 8 bits por canal. Las doce LUT de la comunidad (`core/openLuts.ts`) vienen ya calculadas en `public/log-luts.bin`, que genera `tools/bake_log_luts.py` a partir de fuentes con licencia libre; se descargan al abrir esa pestaña o al usar una y pasan por el mismo camino que las importadas.
 
 ### Cómo se decide un montaje
 
@@ -140,7 +140,7 @@ La 3b va antes que la 4: todo lo demás se apoya en ese motor.
 
 | Parte | Comprobado | Sin comprobar |
 | --- | --- | --- |
-| Reglas y flujos | 173 pruebas, tipos y lint | |
+| Reglas y flujos | 203 pruebas, tipos y lint | |
 | Efectos, transiciones, letras y colores | Dibujados uno a uno con el compositor real y revisados. Coste por fotograma medido sin tarjeta gráfica | Rendimiento y batería en un móvil real |
 | Versión web | Recorridos completos en Chromium para Linux a 320 y 390 px, 720p y 1080p, con vídeos sintéticos y fotos reales animadas. Fotos JPEG, PNG, WebP, AVIF y HEIC, giradas y de 48 megapíxeles. Vídeos H.264 hasta 4K y HEVC de 8 y 10 bits, HDR y girado. Conversión a 60 fps con un codificador lento y con la reproducción bloqueada: sin huecos mayores de 33 ms y cada imagen en su instante. En WebKitGTK, una grabación de iPhone a 60 fps conserva sus 244 fotogramas. Exportación en 4K. Tres grabaciones originales de iPhone y iPad con HDR y Dolby Vision, leídas en Chromium. Sincronía medida. Sin WebGL y sin decodificador de audio | Safari y iPhone reales, Chrome y Edge en Windows, vídeos reales, archivos largos |
 | Apple Log | Curva contra una referencia publicada. Color exportado contra la misma LUT aplicada con ffmpeg, sin desvío. Importar, montar y exportar en Chromium y en WebKitGTK, con H.264 y HEVC de 10 bits. Mezcla y fundido con vídeo normal | Un original en Apple Log de un iPhone, ProRes y el color de Safari en iOS: el material de prueba son grabaciones HDR de iPhone pasadas a Log |

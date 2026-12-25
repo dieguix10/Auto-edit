@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { sampleTimes } from '../src/core/analysis';
 import { makeSettings } from '../src/core/styles';
-import type { MediaItem, Project } from '../src/core/types';
+import type { ColorSettings, MediaItem, Project } from '../src/core/types';
 import { EngineError, type Analysis, type RenderJob, type VideoEngine } from '../src/engine/types';
 import { runAutoEdit, type Stage } from '../src/pipeline/autoEdit';
 import { exportMontage } from '../src/pipeline/exportMontage';
@@ -115,5 +115,14 @@ describe('exportación', () => {
     await expect(exportMontage(project, { resolution: '720p', fps: 24, quality: 'normal' }, { render }, missing, {})).rejects.toThrow(/clip 2/);
     expect(render).not.toHaveBeenCalled();
     expect(new EngineError('failed', 'x')).toBeInstanceOf(Error);
+  });
+
+  it('no exporta con otro color si la LUT de Log no se puede abrir', async () => {
+    const render = vi.fn();
+    const quality = { resolution: '720p', fps: 24, quality: 'normal' } as const;
+    const withLog = (log: ColorSettings['log']): Project => ({ ...project, settings: { ...settings, color: { ...settings.color, log } } });
+    await expect(exportMontage(withLog({ id: 'velvia', amount: 1 }), quality, { render }, store, {})).rejects.toThrow(/Velvia 100.*conexión/);
+    await expect(exportMontage(withLog({ id: 'own', amount: 1, own: { ref: 'l', name: 'Mía' } }), quality, { render }, store, {})).rejects.toThrow(/Mía.*Impórtala/);
+    expect(render).not.toHaveBeenCalled();
   });
 });

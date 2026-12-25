@@ -33,7 +33,7 @@ Si el navegador no puede leer un vídeo del iPhone, la app lo convierte al impor
 
 | Dónde | Para qué imagen | Qué hace |
 | --- | --- | --- |
-| Color › **LUT Apple Log** | Apple Log, gris y sin tratar | Las 9 incluidas y las `.cube` que importes ahí se aplican sobre el Log y lo dejan en Rec. 709 |
+| Color › **LUT Apple Log** | Apple Log, gris y sin tratar | Las 9 de AutoCut, las 12 de la comunidad y las `.cube` que importes ahí se aplican sobre el Log y lo dejan en Rec. 709 |
 | Color › **Aspectos** | Vídeo normal, o Log ya convertido | Los 16 aspectos y las `.cube` que importes ahí se aplican al final, sobre Rec. 709 |
 
 ## Verla en el iPhone
@@ -69,6 +69,7 @@ El motor Swift todavía no se ha compilado con las herramientas de Apple, así q
 | `npm run build:web` | Genera la versión web instalable en `dist/` |
 | `npm run build:flat` | Genera la web en archivos sueltos en `dist-flat/` |
 | `python tools/compose_music.py` | Vuelve a sintetizar la música (necesita numpy, scipy y ffmpeg) |
+| `python tools/bake_log_luts.py <stillwell-film-luts>` | Vuelve a calcular las LUT de la comunidad (necesita numpy y opencolorio) |
 | `python tools/render_art.py` | Vuelve a dibujar las ilustraciones de la portada |
 
 ## Licencias de terceros
@@ -77,6 +78,8 @@ El motor Swift todavía no se ha compilado con las herramientas de Apple, así q
 | --- | --- |
 | Modelos EfficientDet-Lite0 y BlazeFace, y MediaPipe Tasks (`public/ai-*`) | Apache 2.0, Google |
 | Modelo de voz de los subtítulos (`public/voice-model-*`, `voice-words.txt`) | CC BY 4.0, NVIDIA. Es FastConformer CTC en-de-es-fr de NeMo, en la versión ONNX de [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), modificado: recortado y reducido a 4 bits |
+| Nueve LUT de película (`public/log-luts.bin`) | CC BY-SA 4.0. Derivan de [spektrafilm](https://github.com/andreavolpato/spektrafilm), de Andrea Volpato, a través de [Stillwell](https://github.com/gwongsam/stillwell-film-luts), de gwongsam. Cambios y textos completos en `public/log-luts-*.txt` |
+| LUT ACES 2.0 y AgX (`public/log-luts.bin`) | OpenColorIO, BSD de 3 cláusulas. AgX según Filament, Apache 2.0 |
 | ONNX Runtime Web 1.31.1 (`public/voice-runtime.*`) | MIT, Microsoft |
 | Mediabunny y su codificador AAC | MPL 2.0. El codificador incluye código de FFmpeg (LGPL 2.1) |
 | libheif, para abrir fotos HEIC (`public/heic-*`) | LGPL 3.0. Es [libheif-js](https://github.com/catdad-experiments/libheif-js) 1.23.7 sin cambios |

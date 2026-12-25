@@ -1,11 +1,13 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { DEFAULT_COLOR, isColorChanged, KEEP_HUES, LOOK_ORDER, LOOKS, parseCube } from '@/core/color';
 import { LOG_LUT_ORDER, LOG_LUTS, logMedia } from '@/core/log';
-import type { ColorSettings, LogLutId, MediaItem } from '@/core/types';
+import { isOpenLut, OPEN_LUT_ORDER, OPEN_LUTS, openCredit } from '@/core/openLuts';
+import type { ColorSettings, MediaItem } from '@/core/types';
 import { importFile } from '@/data/mediaStore';
 import { openFile } from '@/data/openFile';
+import { loadOpenLut } from '@/data/openLuts';
 import { engine } from '@/engine/engine';
 import { errorMessage } from '@/engine/types';
 import { Button, IconButton } from '@/ui/Button';
@@ -23,6 +25,9 @@ import { useSamples, type Still, type Variants } from './useSamples';
 
 const LOOK_VARIANTS: Variants = LOOK_ORDER.map((look) => [look, { color: { look } }]);
 const LOG_VARIANTS: Variants = [['none', {}], ...LOG_LUT_ORDER.map((id): Variants[number] => [id, { color: { log: { id, amount: 1 } } }])];
+const OPEN_VARIANTS: Variants = OPEN_LUT_ORDER.map((id) => [id, { color: { log: { id, amount: 1 } } }]);
+
+type LogId = NonNullable<ColorSettings['log']>['id'];
 
 const FINE: { key: 'exposure' | 'contrast' | 'shadows' | 'highlights' | 'saturation' | 'warmth'; label: string }[] = [
   { key: 'exposure', label: 'Exposición' },
@@ -44,7 +49,26 @@ export function ColorPanel({ settings, set, drag, begin, sample, media }: PanelP
   const logVariants = useMemo((): Variants => (own ? [['own', { color: { log: { id: 'own', amount: 1, own } } }], ...LOG_VARIANTS] : LOG_VARIANTS), [own]);
   const samples = useSamples(side === 'look' ? sample.media : undefined, sample.time, LOOK_VARIANTS, sample.log);
   const logSamples = useSamples(side === 'log' ? footage : undefined, footage === sample.media ? sample.time : (footage?.duration ?? 0) / 2, logVariants);
+  const openSamples = useSamples(side === 'log' ? footage : undefined, footage === sample.media ? sample.time : (footage?.duration ?? 0) / 2, OPEN_VARIANTS);
+  const [offline, setOffline] = useState(false);
   const patch = (p: Partial<ColorSettings>) => ({ color: { ...color, ...p } });
+  const log = color.log;
+  const openId = log && isOpenLut(log.id) ? log.id : null;
+  // Las que ya traen un color propio sustituyen al aspecto: juntos no se parecerían a la muestra.
+  const chooseLog = (id: LogId | 'none') =>
+    set(patch(id === 'none' ? { log: null } : { log: { ...log, id, amount: log?.amount ?? 1 }, ...(id === 'natural' ? null : { look: 'natural' }) }));
+
+  useEffect(() => {
+    if (side !== 'log') return;
+    let alive = true;
+    loadOpenLut('aces').then(
+      () => alive && setOffline(false),
+      () => alive && setOffline(true),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [side, openId]);
 
   const importLut = async (forLog: boolean) => {
     setError(null);
@@ -76,14 +100,31 @@ export function ColorPanel({ settings, set, drag, begin, sample, media }: PanelP
       ) : null}
       {side === 'log' ? (
         <>
-          <SampleStrip<LogLutId | 'own' | 'none'>
-            label="LUT de Apple Log"
-            value={color.log?.id ?? 'none'}
-            samples={logSamples}
-            // Las que ya traen un color propio sustituyen al aspecto: juntos no se parecerían a la muestra.
-            onChange={(id) => set(patch(id === 'none' ? { log: null } : { log: { ...color.log, id, amount: color.log?.amount ?? 1 }, ...(id === 'natural' ? null : { look: 'natural' }) }))}
-            options={[{ value: 'none', name: 'Ninguna' }, ...(own ? [{ value: 'own' as const, name: own.name }] : []), ...LOG_LUT_ORDER.map((value) => ({ value, name: LOG_LUTS[value].name }))]}
-          />
+          <Field label="De AutoCut">
+            <SampleStrip<LogId | 'none'>
+              label="LUT de Apple Log de AutoCut"
+              value={log?.id ?? 'none'}
+              samples={logSamples}
+              onChange={chooseLog}
+              options={[{ value: 'none', name: 'Ninguna' }, ...(own ? [{ value: 'own' as const, name: own.name }] : []), ...LOG_LUT_ORDER.map((value) => ({ value, name: LOG_LUTS[value].name }))]}
+            />
+          </Field>
+          {offline ? (
+            <Notice>No se han podido descargar las LUT de la comunidad. Comprueba la conexión y vuelve a abrir esta pestaña.</Notice>
+          ) : (
+            <Field
+              label="De la comunidad"
+              note={openId ? `${OPEN_LUTS[openId].about} ${openCredit(openId)}` : 'Gratuitas y con licencia libre. Toca una para ver quién la ha hecho.'}
+            >
+              <SampleStrip<LogId | 'none'>
+                label="LUT de Apple Log de la comunidad"
+                value={log?.id ?? 'none'}
+                samples={openSamples}
+                onChange={chooseLog}
+                options={OPEN_LUT_ORDER.map((value) => ({ value, name: OPEN_LUTS[value].name }))}
+              />
+            </Field>
+          )}
           {color.log && color.log.id !== 'natural' ? (
             <Slider
               label="Fuerza de la LUT"

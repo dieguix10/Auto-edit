@@ -204,6 +204,8 @@ export type LookId =
 
 /** Conversiones para vídeo grabado en Apple Log. */
 export type LogLutId = 'natural' | 'soft' | 'punch' | 'warm' | 'teal' | 'print' | 'night' | 'golden' | 'mono';
+/** Las hechas por otras personas, con licencia libre. */
+export type OpenLutId = 'aces' | 'agx' | 'agxPunch' | 'cine250' | 'cine500' | 'portra' | 'gold' | 'ektar' | 'pro400h' | 'velvia' | 'kodachrome' | 'ektachrome';
 
 export interface ColorSettings {
   look: LookId;
@@ -228,7 +230,7 @@ export interface ColorSettings {
   /** Importada, para imagen ya normal (Rec. 709). Se aplica al final. */
   lut: { ref: string; name: string } | null;
   /** LUT de Apple Log. Va antes que todo lo demás. null = quitada; ausente = nadie ha decidido. */
-  log?: { id: LogLutId | 'own'; amount: number; own?: { ref: string; name: string } } | null;
+  log?: { id: LogLutId | OpenLutId | 'own'; amount: number; own?: { ref: string; name: string } } | null;
 }
 
 export type TitleStyle = 'clean' | 'cinema' | 'bold' | 'serif' | 'poster' | 'hand' | 'mono' | 'box' | 'outline' | 'neon';
