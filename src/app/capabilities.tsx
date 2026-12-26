@@ -2,6 +2,7 @@ import { View } from 'react-native';
 
 import { FEATURES, isReady, type Feature, type FeatureKind } from '@/core/features';
 import { engine } from '@/engine/engine';
+import { photoStudio } from '@/engine/photo';
 import { Icon } from '@/ui/Icon';
 import { Screen } from '@/ui/Screen';
 import { Group, Pending, Row, Section } from '@/ui/Section';
@@ -37,8 +38,13 @@ export default function Capabilities() {
       </Section>
       {engine.canColor ? (
         <Text variant="small" tone="faint">
-          Las LUT de película de la comunidad derivan de spektrafilm, de Andrea Volpato (github.com/andreavolpato/spektrafilm), a través de Stillwell, de gwongsam, con licencia CC BY-SA 4.0 y adaptadas a Apple Log. ACES
+          Las LUT de película de la comunidad derivan de spektrafilm, de Andrea Volpato (github.com/andreavolpato/spektrafilm), a través de Stillwell, de gwongsam, con licencia CC BY-SA 4.0 y adaptadas a Apple Log y a fotos. ACES
           2.0 se calcula con OpenColorIO. AgX es de Troy Sobotka y Eary Chow, en la versión de Filament. Los nombres de película son marcas de sus dueños y solo indican qué se simula.
+        </Text>
+      ) : null}
+      {photoStudio.available ? (
+        <Text variant="small" tone="faint">
+          Las selecciones en fotos usan Magic Touch y EfficientDet, de Google, con licencia Apache 2.0. Se ejecutan en tu dispositivo.
         </Text>
       ) : null}
       {engine.speech ? (

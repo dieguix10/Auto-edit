@@ -75,3 +75,34 @@ export function exifDate(raw: unknown): number | null {
   const [, y, mo, d, h, mi, s] = m.map(Number);
   return y > 1990 ? new Date(y, mo - 1, d, h, mi, s).getTime() : null;
 }
+
+/** Bloque EXIF de un JPEG que solo lleva la fecha: ni lugar ni datos de la cámara. */
+export function exifWithDate(takenAt: number): Uint8Array<ArrayBuffer> {
+  const d = new Date(takenAt);
+  const two = (n: number) => String(n).padStart(2, '0');
+  const date = `${d.getFullYear()}:${two(d.getMonth() + 1)}:${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}\0`;
+  const TIFF = 10;
+  const out = new Uint8Array(TIFF + 114);
+  const view = new DataView(out.buffer);
+  const text = (at: number, value: string) => [...value].forEach((c, i) => (out[at + i] = c.charCodeAt(0)));
+  const entry = (at: number, tag: number, type: number, count: number, value: number) => {
+    view.setUint16(TIFF + at, tag);
+    view.setUint16(TIFF + at + 2, type);
+    view.setUint32(TIFF + at + 4, count);
+    view.setUint32(TIFF + at + 8, value);
+  };
+  view.setUint16(0, 0xffe1);
+  view.setUint16(2, out.length - 2);
+  text(4, 'Exif\0\0');
+  text(TIFF, 'MM\0*');
+  view.setUint32(TIFF + 4, 8);
+  view.setUint16(TIFF + 8, 2);
+  entry(10, 0x0132, 2, 20, 74);
+  entry(22, 0x8769, 4, 1, 38);
+  view.setUint16(TIFF + 38, 2);
+  entry(40, 0x9000, 7, 4, 0x30323332);
+  entry(52, 0x9003, 2, 20, 94);
+  text(TIFF + 74, date);
+  text(TIFF + 94, date);
+  return out;
+}

@@ -7,11 +7,15 @@ import { bytes, clock } from '@/core/format';
 import { STYLE_ORDER } from '@/core/styles';
 import { STARTS, TEMPLATES } from '@/core/templates';
 import type { Project } from '@/core/types';
+import { useRecentPhotos } from '@/data/photos';
 import { useRecentExports, useRecentProjects } from '@/data/projects';
+import { photoStudio } from '@/engine/photo';
+import { PhotoStart } from '@/features/home/PhotoStart';
 import { StartHero, StartTile } from '@/features/home/StartTile';
 import { StylePoster } from '@/features/home/StylePoster';
 import { openProject, projectCover, ProjectCard } from '@/features/media/ProjectCard';
 import { TemplateCard } from '@/features/media/TemplateCard';
+import { PhotoTile } from '@/features/photo/PhotoTile';
 import { Mark } from '@/ui/Mark';
 import { MediaThumb } from '@/ui/MediaThumb';
 import { Tap } from '@/ui/Tap';
@@ -30,6 +34,7 @@ export default function Home() {
   const poster = Math.round(width * 0.56);
   const projects = useRecentProjects();
   const exports = useRecentExports();
+  const photos = useRecentPhotos();
   const latest = projects[0];
 
   return (
@@ -53,6 +58,7 @@ export default function Home() {
               <StartTile key={s.id} start={s} onPress={() => router.push(`/project/new?start=${s.id}`)} />
             ))}
           </View>
+          {photoStudio.available ? <PhotoStart /> : null}
         </View>
       </View>
 
@@ -68,6 +74,14 @@ export default function Home() {
         <Shelf title="Sigue donde lo dejaste" aside={projects.length > 2 ? <More label="Ver todos los proyectos" text="Ver todos" onPress={() => router.push('/projects')} /> : null}>
           {projects.slice(0, 12).map((p) => (
             <ProjectCard key={p.id} project={p} onPress={() => openProject(p)} />
+          ))}
+        </Shelf>
+      ) : null}
+
+      {photos.length > 0 && photoStudio.available ? (
+        <Shelf title="Tus fotos" aside={<More label="Ver todas las fotos" text="Ver todas" onPress={() => router.push('/photos')} />}>
+          {photos.slice(0, 12).map((p) => (
+            <PhotoTile key={p.id} doc={p} width={104} height={132} onPress={() => router.push(`/photo/${p.id}`)} />
           ))}
         </Shelf>
       ) : null}
@@ -97,7 +111,7 @@ export default function Home() {
       ) : null}
 
       <Text variant="small" tone="faint" style={styles.note}>
-        Todo se procesa en tu dispositivo. Tus vídeos no se suben a ningún sitio.
+        Todo se procesa en tu dispositivo. Tus vídeos y tus fotos no se suben a ningún sitio.
       </Text>
     </ScrollView>
   );

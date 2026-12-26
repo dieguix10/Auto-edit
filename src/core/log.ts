@@ -164,6 +164,30 @@ function filmCurve(contrast: number, middle: number, peak: number): (x: number) 
   };
 }
 
+/**
+ * Lo contrario de revelar: de una imagen normal a la imagen Log que la habría dado con la curva «Natural».
+ * Así una LUT pensada para Log se puede aplicar a una foto corriente sin contar dos veces el contraste.
+ */
+export function screenToLog(): (screen: Rgb) => Rgb {
+  const curve = filmCurve(PLAIN.contrast, PLAIN.middle, PEAK);
+  const back = (light: number) => {
+    let [low, high] = [0, PEAK];
+    for (let i = 0; i < 40; i++) {
+      const mid = (low + high) / 2;
+      if (curve(mid) < light) low = mid;
+      else high = mid;
+    }
+    return (low + high) / 2;
+  };
+  const known = new Map<number, number>();
+  const scene = (v: number) => {
+    let found = known.get(v);
+    if (found == null) known.set(v, (found = back(fromScreen(clamp(v)))));
+    return found;
+  };
+  return (screen) => toCameraPrimaries(screen.map(scene) as Rgb).map((v) => clamp(encodeLog(Math.max(0, v)))) as Rgb;
+}
+
 /** De Apple Log a la luz de la escena, con los primarios de la pantalla. */
 const toScene = (log: Rgb): Rgb => toScreenPrimaries(log.map(decodeLog) as Rgb);
 
@@ -265,7 +289,7 @@ export function logTable(id: LogLutId, amount = 1, { cast = 0, gain = NEUTRAL }:
 }
 
 /** Color de una LUT en cualquier punto, entre los ocho más cercanos que trae. */
-function look({ size, data }: Lut, rgb: Rgb): Rgb {
+export function look({ size, data }: Lut, rgb: Rgb): Rgb {
   const at = rgb.map((v) => clamp(v) * (size - 1));
   const low = at.map((v) => Math.min(size - 2, Math.floor(v)));
   const part = at.map((v, i) => v - low[i]);

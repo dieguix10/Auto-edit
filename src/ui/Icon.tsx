@@ -51,6 +51,29 @@ import Mic from 'lucide-react-native/icons/mic';
 import Redo from 'lucide-react-native/icons/redo-2';
 import Square from 'lucide-react-native/icons/square';
 
+import Crop from 'lucide-react-native/icons/crop';
+import RotateCw from 'lucide-react-native/icons/rotate-cw';
+import FlipVertical from 'lucide-react-native/icons/flip-vertical-2';
+import Sun from 'lucide-react-native/icons/sun';
+import Pipette from 'lucide-react-native/icons/pipette';
+import Spline from 'lucide-react-native/icons/spline';
+import Brush from 'lucide-react-native/icons/brush';
+import Eraser from 'lucide-react-native/icons/eraser';
+import Eye from 'lucide-react-native/icons/eye';
+import Wand from 'lucide-react-native/icons/wand-sparkles';
+import Bandage from 'lucide-react-native/icons/bandage';
+import CircleDashed from 'lucide-react-native/icons/circle-dashed';
+import SquareSplit from 'lucide-react-native/icons/square-split-horizontal';
+import Droplets from 'lucide-react-native/icons/droplets';
+import SlidersVertical from 'lucide-react-native/icons/sliders-vertical';
+import Triangle from 'lucide-react-native/icons/triangle';
+import ClipboardPaste from 'lucide-react-native/icons/clipboard-paste';
+import ChartArea from 'lucide-react-native/icons/chart-area';
+import LassoSelect from 'lucide-react-native/icons/lasso-select';
+import CircleDot from 'lucide-react-native/icons/circle-dot';
+import Contrast from 'lucide-react-native/icons/contrast';
+import Ruler from 'lucide-react-native/icons/ruler';
+
 import { color } from './theme';
 
 const icons = {
@@ -104,6 +127,28 @@ const icons = {
   mic: Mic,
   redo: Redo,
   stop: Square,
+  crop: Crop,
+  rotate: RotateCw,
+  flip: FlipVertical,
+  light: Sun,
+  pick: Pipette,
+  curve: Spline,
+  brush: Brush,
+  erase: Eraser,
+  eye: Eye,
+  auto: Wand,
+  heal: Bandage,
+  mask: CircleDashed,
+  compare: SquareSplit,
+  tint: Droplets,
+  mixer: SlidersVertical,
+  detail: Triangle,
+  paste: ClipboardPaste,
+  histogram: ChartArea,
+  select: LassoSelect,
+  wheels: CircleDot,
+  invert: Contrast,
+  level: Ruler,
 };
 
 export type IconName = keyof typeof icons;

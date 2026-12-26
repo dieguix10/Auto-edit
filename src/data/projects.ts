@@ -6,6 +6,7 @@ import { upgradeSettings } from '@/core/styles';
 import type { EditSettings, ExportRecord, MediaItem, Project } from '@/core/types';
 
 import { deleteFile, listRefs } from './mediaStore';
+import { photoRefs, usePhotos } from './photos';
 import { readJson, writeJsonSoon } from './storage';
 
 const KEY = 'autocut.projects.v1';
@@ -35,7 +36,8 @@ export const useProjects = create<State>((set, get) => {
       const saved = (await readJson<Record<string, Project>>(KEY)) ?? {};
       const projects = Object.fromEntries(Object.entries(saved).map(([id, p]) => [id, { ...p, settings: upgradeSettings(p.settings) }]));
       set({ projects, ready: true });
-      void removeOrphans(projects);
+      // Las fotos del estudio están en el mismo almacén: sin saber cuáles son no se puede limpiar.
+      if (await usePhotos.getState().load()) void removeOrphans(projects);
     },
 
     create: (name, settings, media) => {
@@ -95,7 +97,7 @@ function projectRefs({ media, exports, settings }: Project): string[] {
 
 /** Archivos importados en un proyecto que nunca se llegó a crear, o que dejaron de usarse. */
 async function removeOrphans(projects: Record<string, Project>): Promise<void> {
-  const used = new Set(Object.values(projects).flatMap(projectRefs));
+  const used = new Set([...Object.values(projects).flatMap(projectRefs), ...photoRefs()]);
   const stored = await listRefs().catch(() => []);
   await Promise.all(stored.filter((ref) => !used.has(ref)).map((ref) => deleteFile(ref).catch(() => {})));
 }

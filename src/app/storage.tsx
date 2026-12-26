@@ -1,7 +1,9 @@
+import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 
 import { bytes, plural } from '@/core/format';
 import type { Project } from '@/core/types';
+import { useRecentPhotos } from '@/data/photos';
 import { projectBytes, useProjects, useRecentProjects } from '@/data/projects';
 import { engine } from '@/engine/engine';
 import { IconButton } from '@/ui/Button';
@@ -16,13 +18,15 @@ export default function Storage() {
   const [voice, setVoice] = useState(false);
   useEffect(() => void engine.speech?.ready().then(setVoice), []);
   const [target, setTarget] = useState<Project | null>(null);
-  const used = projects.reduce((sum, p) => sum + projectBytes(p), 0);
+  const photos = useRecentPhotos();
+  const inPhotos = photos.reduce((sum, p) => sum + p.size, 0);
+  const used = projects.reduce((sum, p) => sum + projectBytes(p), 0) + inPhotos;
   return (
     <Screen title="Almacenamiento">
       <Text variant="display">{bytes(used)}</Text>
       <Text tone="dim">
-        AutoCut guarda una copia de los archivos de cada proyecto para que sigas teniéndolos aunque los borres de Fotos. Eliminar un proyecto libera ese
-        espacio y no toca tus originales.
+        AutoCut guarda una copia de los archivos de cada proyecto y de cada foto para que sigas teniéndolos aunque los borres de Fotos. Eliminarlos aquí
+        libera ese espacio y no toca tus originales.
       </Text>
       {projects.length > 0 ? (
         <Group>
@@ -39,6 +43,11 @@ export default function Storage() {
       ) : (
         <Text tone="faint">Todavía no hay proyectos.</Text>
       )}
+      {photos.length > 0 ? (
+        <Group>
+          <Row title="Fotos" detail={`${plural(photos.length, 'foto', 'fotos')} · ${bytes(inPhotos)}`} onPress={() => router.push('/photos')} last />
+        </Group>
+      ) : null}
       {voice && engine.speech ? (
         <Group>
           <Row

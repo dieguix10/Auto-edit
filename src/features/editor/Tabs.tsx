@@ -1,15 +1,10 @@
 import { memo } from 'react';
-import { ScrollView, StyleSheet } from 'react-native';
 
-import { tick } from '@/ui/haptics';
-import { Icon, type IconName } from '@/ui/Icon';
-import { Tap } from '@/ui/Tap';
-import { Text } from '@/ui/Text';
-import { color, space } from '@/ui/theme';
+import { ToolTabs, type ToolTab } from '@/ui/ToolTabs';
 
 export type EditorTab = 'cut' | 'clip' | 'effects' | 'layers' | 'title' | 'captions' | 'voice' | 'music' | 'sound' | 'color' | 'transitions';
 
-const TABS: { id: EditorTab; label: string; icon: IconName; studio?: boolean }[] = [
+const TABS: (ToolTab<EditorTab> & { studio?: boolean })[] = [
   { id: 'cut', label: 'Cortar', icon: 'split' },
   { id: 'clip', label: 'Clip', icon: 'clip', studio: true },
   { id: 'effects', label: 'Efectos', icon: 'effects', studio: true },
@@ -24,36 +19,5 @@ const TABS: { id: EditorTab; label: string; icon: IconName; studio?: boolean }[]
 ];
 
 export const EditorTabs = memo(function EditorTabs({ value, onChange, studio }: { value: EditorTab; onChange: (tab: EditorTab) => void; studio: boolean }) {
-  return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bar} contentContainerStyle={styles.row} accessibilityRole="tablist">
-      {TABS.filter((t) => studio || !t.studio).map((t) => {
-        const active = t.id === value;
-        return (
-          <Tap
-            key={t.id}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: active }}
-            onPress={() => {
-              tick();
-              onChange(t.id);
-            }}
-            style={styles.tab}
-          >
-            <Icon name={t.icon} size={20} tint={active ? color.text : color.faint} />
-            <Text variant="small" tone={active ? 'text' : 'faint'} style={styles.label} numberOfLines={1}>
-              {t.label}
-            </Text>
-          </Tap>
-        );
-      })}
-    </ScrollView>
-  );
-});
-
-const styles = StyleSheet.create({
-  bar: { flexGrow: 0, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line },
-  row: { flexGrow: 1, paddingTop: space.s, paddingHorizontal: space.xs },
-  // El ancho deja la última pestaña visible a medias: se ve que hay más.
-  tab: { flexGrow: 1, minWidth: 66, alignItems: 'center', gap: 4, paddingVertical: space.xs },
-  label: { fontSize: 11, lineHeight: 14 },
+  return <ToolTabs tabs={TABS.filter((t) => studio || !t.studio)} value={value} onChange={onChange} />;
 });

@@ -6,6 +6,40 @@ void main() {
   gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
 }`;
 
+/** Los aspectos de la app. Lo comparten el vídeo y el estudio de fotos; hace falta `luma` y los controles que usa. */
+export const GRADE = `
+vec3 rgb2hsv(vec3 c) {
+  vec4 p = c.g < c.b ? vec4(c.bg, -1.0, 2.0 / 3.0) : vec4(c.gb, 0.0, -1.0 / 3.0);
+  vec4 q = c.r < p.x ? vec4(p.xyw, c.r) : vec4(c.r, p.yzx);
+  float d = q.x - min(q.w, q.y);
+  return vec3(abs(q.z + (q.w - q.y) / (6.0 * d + 1e-6)), d / (q.x + 1e-6), q.x);
+}
+
+vec3 grade(vec3 c) {
+  c = pow(pow(max(c, 0.0), vec3(2.2)) * exp2(uExposure * 1.6), vec3(1.0 / 2.2));
+  c *= vec3(1.0 + 0.16 * uWarmth, 1.0 + 0.02 * uWarmth, 1.0 - 0.18 * uWarmth);
+  c = clamp(c, 0.0, 1.0);
+  if (uKeep >= 0.0) {
+    vec3 h = rgb2hsv(c);
+    float away = abs(fract(h.x - uKeep / 360.0 + 0.5) - 0.5) * 360.0;
+    float kept = smoothstep(34.0, 18.0, away) * smoothstep(0.16, 0.34, h.y);
+    c = mix(vec3(luma(c)), c, kept);
+  }
+  // Curva en S al subir el contraste: no quema los blancos ni ciega los negros.
+  c = uContrast >= 0.0 ? mix(c, c * c * (3.0 - 2.0 * c), min(uContrast, 1.0) * 1.2) : mix(c, vec3(0.45), -uContrast * 0.6);
+  float l = luma(c);
+  if (uLift != 0.0 || uShine != 0.0) {
+    float m = clamp(l + uLift * l * (1.0 - l) * (1.0 - l) * 1.9 + uShine * l * l * (1.0 - l) * 1.9, 0.0, 1.0);
+    c = clamp(c * (m + 0.004) / (l + 0.004), 0.0, 1.0);
+    l = luma(c);
+  }
+  c += uShadows * (1.0 - l) * (1.0 - l) + uHighlights * l;
+  c = mix(vec3(luma(c)), c, 1.0 + uSaturation);
+  c = clamp(c * (1.0 - uFade) + uFade * vec3(0.62, 0.6, 0.6), 0.0, 1.0);
+  if (uLutAmount > 0.0) c = mix(c, texture(uLut, (c * (uLutSize - 1.0) + 0.5) / uLutSize).rgb, uLutAmount);
+  return mix(c, vec3(luma(c)), uMono);
+}`;
+
 /** Orden de los ambientes dentro del sombreador. */
 export const ATMOSPHERE_INDEX = { bokeh: 1, dust: 2, stars: 3, snow: 4, rain: 5, petals: 6, confetti: 7, embers: 8 } as const;
 
@@ -41,13 +75,6 @@ vec4 hash4(vec2 p) {
 }
 mat2 turn(float a) { float s = sin(a), c = cos(a); return mat2(c, -s, s, c); }
 vec3 screen(vec3 a, vec3 b) { return 1.0 - (1.0 - a) * (1.0 - clamp(b, 0.0, 1.0)); }
-
-vec3 rgb2hsv(vec3 c) {
-  vec4 p = c.g < c.b ? vec4(c.bg, -1.0, 2.0 / 3.0) : vec4(c.gb, 0.0, -1.0 / 3.0);
-  vec4 q = c.r < p.x ? vec4(p.xyw, c.r) : vec4(c.r, p.yzx);
-  float d = q.x - min(q.w, q.y);
-  return vec3(abs(q.z + (q.w - q.y) / (6.0 * d + 1e-6)), d / (q.x + 1e-6), q.x);
-}
 
 // --- de dónde sale cada punto ---
 
@@ -113,30 +140,7 @@ vec3 blurred(vec2 p, float r) {
 
 // --- color ---
 
-vec3 grade(vec3 c) {
-  c = pow(pow(max(c, 0.0), vec3(2.2)) * exp2(uExposure * 1.6), vec3(1.0 / 2.2));
-  c *= vec3(1.0 + 0.16 * uWarmth, 1.0 + 0.02 * uWarmth, 1.0 - 0.18 * uWarmth);
-  c = clamp(c, 0.0, 1.0);
-  if (uKeep >= 0.0) {
-    vec3 h = rgb2hsv(c);
-    float away = abs(fract(h.x - uKeep / 360.0 + 0.5) - 0.5) * 360.0;
-    float kept = smoothstep(34.0, 18.0, away) * smoothstep(0.16, 0.34, h.y);
-    c = mix(vec3(luma(c)), c, kept);
-  }
-  // Curva en S al subir el contraste: no quema los blancos ni ciega los negros.
-  c = uContrast >= 0.0 ? mix(c, c * c * (3.0 - 2.0 * c), min(uContrast, 1.0) * 1.2) : mix(c, vec3(0.45), -uContrast * 0.6);
-  float l = luma(c);
-  if (uLift != 0.0 || uShine != 0.0) {
-    float m = clamp(l + uLift * l * (1.0 - l) * (1.0 - l) * 1.9 + uShine * l * l * (1.0 - l) * 1.9, 0.0, 1.0);
-    c = clamp(c * (m + 0.004) / (l + 0.004), 0.0, 1.0);
-    l = luma(c);
-  }
-  c += uShadows * (1.0 - l) * (1.0 - l) + uHighlights * l;
-  c = mix(vec3(luma(c)), c, 1.0 + uSaturation);
-  c = clamp(c * (1.0 - uFade) + uFade * vec3(0.62, 0.6, 0.6), 0.0, 1.0);
-  if (uLutAmount > 0.0) c = mix(c, texture(uLut, (c * (uLutSize - 1.0) + 0.5) / uLutSize).rgb, uLutAmount);
-  return mix(c, vec3(luma(c)), uMono);
-}
+${GRADE}
 
 // --- luces y partículas ---
 

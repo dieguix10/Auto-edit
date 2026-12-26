@@ -1,6 +1,6 @@
 # AutoCut AI
 
-Editor de vídeo automático para todo tipo de contenido: viajes, redes, recuerdos, eventos, comida, deporte, producto o vídeos hablados. Eliges las tomas, mira y escucha cada una, monta con estructura y a ritmo de la música, y te deja retocarlo todo: cortes, color, efectos, subtítulos y voz en off. Se procesa en el dispositivo.
+Editor de vídeo automático para todo tipo de contenido: viajes, redes, recuerdos, eventos, comida, deporte, producto o vídeos hablados. Eliges las tomas, mira y escucha cada una, monta con estructura y a ritmo de la música, y te deja retocarlo todo: cortes, color, efectos, subtítulos y voz en off. También tiene un estudio de fotos. Se procesa en el dispositivo.
 
 Las decisiones técnicas y el plan por fases están en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md).
 
@@ -35,6 +35,14 @@ Si el navegador no puede leer un vídeo del iPhone, la app lo convierte al impor
 | --- | --- | --- |
 | Color › **LUT Apple Log** | Apple Log, gris y sin tratar | Las 9 de AutoCut, las 12 de la comunidad y las `.cube` que importes ahí se aplican sobre el Log y lo dejan en Rec. 709 |
 | Color › **Aspectos** | Vídeo normal, o Log ya convertido | Los 16 aspectos y las `.cube` que importes ahí se aplican al final, sobre Rec. 709 |
+
+## Fotos
+
+Inicio › **Editar fotos**. Luz, color, curvas, mezcla por colores, etalonaje, nueve películas, selecciones con IA o con el dedo, borrado de objetos pequeños, recorte y perspectiva. Nada es definitivo: se guardan los ajustes, no el resultado, y los originales de tu galería no cambian.
+
+- Trabaja con hasta 24 megapíxeles; las fotos más grandes se reducen al abrirlas. No abre RAW ni ProRAW y no conserva el HDR.
+- Lo que guardas lleva la fecha de la foto, pero no el lugar ni los datos de la cámara.
+- Para poner los mismos ajustes a varias: tres puntos › **Copiar ajustes**, y en **Tus fotos** › **Elegir** › **Pegar ajustes**.
 
 ## Verla en el iPhone
 
@@ -76,7 +84,7 @@ El motor Swift todavía no se ha compilado con las herramientas de Apple, así q
 
 | Pieza | Licencia |
 | --- | --- |
-| Modelos EfficientDet-Lite0 y BlazeFace, y MediaPipe Tasks (`public/ai-*`) | Apache 2.0, Google |
+| Modelos EfficientDet-Lite0, BlazeFace y Magic Touch, y MediaPipe Tasks (`public/ai-*`) | Apache 2.0, Google |
 | Modelo de voz de los subtítulos (`public/voice-model-*`, `voice-words.txt`) | CC BY 4.0, NVIDIA. Es FastConformer CTC en-de-es-fr de NeMo, en la versión ONNX de [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), modificado: recortado y reducido a 4 bits |
 | Nueve LUT de película (`public/log-luts.bin`) | CC BY-SA 4.0. Derivan de [spektrafilm](https://github.com/andreavolpato/spektrafilm), de Andrea Volpato, a través de [Stillwell](https://github.com/gwongsam/stillwell-film-luts), de gwongsam. Cambios y textos completos en `public/log-luts-*.txt` |
 | LUT ACES 2.0 y AgX (`public/log-luts.bin`) | OpenColorIO, BSD de 3 cláusulas. AgX según Filament, Apache 2.0 |

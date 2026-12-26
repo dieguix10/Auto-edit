@@ -1,0 +1,30 @@
+import { useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
+
+import { resolveUri } from '@/data/mediaStore';
+import { usePhotos } from '@/data/photos';
+import { photoStudio } from '@/engine/photo';
+import { PhotoStudio } from '@/features/photo/PhotoStudio';
+import { NotFound } from '@/ui/NotFound';
+import { Notice } from '@/ui/Notice';
+import { Screen } from '@/ui/Screen';
+
+export default function PhotoScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const doc = usePhotos((s) => s.photos[id]);
+  const [uri, setUri] = useState<string | null>(null);
+  const [lost, setLost] = useState(false);
+  const ref = doc?.ref;
+  useEffect(() => {
+    if (ref) void resolveUri(ref).then((found) => (found ? setUri(found) : setLost(true)));
+  }, [ref]);
+  if (!doc) return <NotFound what="Esta foto" />;
+  if (!photoStudio.available || lost) {
+    return (
+      <Screen title={doc.name}>
+        <Notice kind={lost ? 'error' : 'info'}>{lost ? 'El archivo de esta foto ya no está en el dispositivo.' : 'El estudio de fotos necesita acceso a la tarjeta gráfica, y aquí no lo hay.'}</Notice>
+      </Screen>
+    );
+  }
+  return uri ? <PhotoStudio key={doc.id} doc={doc} uri={uri} /> : null;
+}

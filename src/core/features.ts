@@ -20,6 +20,7 @@ export interface Feature {
 export const FEATURES: Feature[] = [
   { id: 'recognize', name: 'Reconocer lo que aparece', kind: 'ai', status: 'ready', phase: 2, web: true, detail: 'Personas, animales, comida, vehículos y objetos, con un modelo que se ejecuta en tu dispositivo. Puede fallar con lo pequeño, lo tapado o de noche.' },
   { id: 'reframe', name: 'Encuadrar al protagonista', kind: 'ai', status: 'ready', phase: 2, web: true, detail: 'Al pasar de horizontal a vertical, mantiene dentro lo que ha reconocido.' },
+  { id: 'photo-select', name: 'Selecciones en fotos', kind: 'ai', status: 'ready', phase: 5, web: true, detail: 'Encuentra al protagonista o lo que toques, y separa el fondo. Se corrige con el dedo. Falla más con el pelo suelto y con lo muy fino.' },
   { id: 'subtitles', name: 'Subtítulos automáticos', kind: 'ai', status: 'ready', phase: 5, web: true, detail: 'Un modelo de voz escribe lo que se dice en español, inglés, francés o alemán. Se corrigen frase a frase. Falla más con ruido, música alta o nombres propios.' },
   { id: 'moments', name: 'Selección de tramos', kind: 'rules', status: 'ready', phase: 1, detail: 'Mide movimiento, nitidez, luz, color y temblor. No juzga si un plano es bonito.' },
   { id: 'autostyle', name: 'Elegir el estilo', kind: 'rules', status: 'ready', phase: 3, web: true, detail: 'Por lo que aparece, cuánto se mueve y si alguien habla. Te dice en qué se ha basado.' },
@@ -29,6 +30,8 @@ export const FEATURES: Feature[] = [
   { id: 'beat', name: 'Cortes al ritmo de la música', kind: 'rules', status: 'ready', phase: 2, web: true, detail: 'También busca el ritmo y el momento fuerte de las canciones que importes.' },
   { id: 'silence', name: 'Quitar pausas', kind: 'rules', status: 'ready', phase: 2, web: true, detail: 'Por volumen. No entiende lo que se dice.' },
   { id: 'match', name: 'Igualar tomas', kind: 'rules', status: 'ready', phase: 3, web: true, detail: 'Acerca la luz y el tono de tomas distintas a partir de su color medio.' },
+  { id: 'photo', name: 'Estudio de fotos', kind: 'edit', status: 'ready', phase: 5, web: true, detail: 'Luz, color, curvas, mezcla por colores, etalonaje, selecciones, perspectiva, borrar objetos pequeños y nueve películas. No abre RAW ni conserva el HDR.' },
+  { id: 'photo-auto', name: 'Ajuste automático de fotos', kind: 'rules', status: 'ready', phase: 5, web: true, detail: 'Mide la luz y el color de la foto y corrige lo que se sale de lo normal. También endereza el horizonte.' },
   { id: 'music', name: 'Música de fondo', kind: 'edit', status: 'ready', phase: 2, web: true, detail: 'Doce pistas incluidas o una tuya. Baja sola cuando alguien habla.' },
   { id: 'sound', name: 'Efectos de sonido y ambientes', kind: 'edit', status: 'ready', phase: 3, web: true, detail: 'Barridos, golpes y subidas que se colocan solos, y seis ambientes. Están sintetizados, no grabados.' },
   { id: 'effects', name: 'Efectos, partículas y marcos', kind: 'edit', status: 'ready', phase: 3, web: true, detail: 'Ocho tipos de partículas, siete marcos, siete efectos para todo el vídeo y siete por clip.' },

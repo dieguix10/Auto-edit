@@ -74,6 +74,9 @@ export interface Recognizer {
 
 let loading: Promise<Recognizer | null> | null = null;
 
+/** Un lienzo de la página: el oculto que crea la librería por su cuenta no puede usar la gráfica en algunos Safari. */
+export const ownCanvas = () => document.createElement('canvas');
+
 /**
  * Modelos de objetos (EfficientDet-Lite0) y de caras (BlazeFace). Se ejecutan en este dispositivo y se
  * sirven desde la propia web: ninguna imagen sale de aquí. null si no se han podido cargar.
@@ -83,12 +86,14 @@ export function detector(): Promise<Recognizer | null> {
   loading ??= (async () => {
     const objects = await ObjectDetector.createFromOptions(files, {
       baseOptions: { modelAssetPath: assetUrl('ai-objects.tflite'), delegate: 'CPU' },
+      canvas: ownCanvas(),
       runningMode: 'IMAGE',
       scoreThreshold: 0.4,
       maxResults: 8,
     });
     const faces = await FaceDetector.createFromOptions(files, {
       baseOptions: { modelAssetPath: assetUrl('ai-faces.bin'), delegate: 'CPU' },
+      canvas: ownCanvas(),
       runningMode: 'IMAGE',
       minDetectionConfidence: 0.6,
     }).catch((error) => {

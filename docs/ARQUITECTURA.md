@@ -73,6 +73,14 @@ Con las mismas medidas y la misma semilla sale siempre el mismo montaje, así qu
 - **Exportar a la cadencia del original.** Si casi todo está grabado a 24 o 25, se propone eso en vez de 30, que repetiría imágenes.
 - **Vista previa.** De un vídeo a 60 se decodifica todo, pero solo se dibuja lo que se va a ver. Si aun así no llega, baja la resolución del lienzo, nunca la de la exportación.
 
+### Estudio de fotos
+
+- **Los ajustes son datos.** `core/photo/types.ts` describe una edición entera (tono, curvas, mezcla, ruedas, recorte, selecciones y parches) y la foto original no se toca. Deshacer, copiar a otra foto, los estilos guardados y la exportación usan esa misma descripción.
+- **Un solo revelado.** `engine/web/photo/lab.ts` pinta la vista previa y el archivo final con el mismo sombreador. Al guardar trabaja por cuadros, porque un móvil no puede con 24 megapíxeles de una vez.
+- **Color amplio.** Si la pantalla y el navegador lo permiten, trabaja en Display P3 y lo comprueba con un color de ida y vuelta antes de fiarse; si no, en sRGB.
+- **Selecciones.** El modelo devuelve una mancha aproximada y `core/photo/guides.ts` la ajusta a los bordes reales de la foto. Se guarda como imagen aparte, junto a los trazos del usuario.
+- **Contrato.** `engine/photoTypes.ts`. En el iPhone nativo todavía no existe y la entrada no se muestra.
+
 ### Datos y privacidad
 
 Los proyectos se guardan en el dispositivo y los originales no se modifican. No hay cuentas ni analítica. Los modelos de reconocimiento y de voz, sus motores y la música se sirven desde la propia web: no se llama a ningún otro servidor. El de voz ocupa 78 MB con su motor, se descarga la primera vez que se piden subtítulos y se puede borrar en Ajustes › Almacenamiento. Si una función futura necesitara la nube, sería opcional, apagada por defecto y con confirmación archivo por archivo.
@@ -103,6 +111,7 @@ src/
     (tabs)/       Inicio, Plantillas, Ajustes
     project/      Nuevo, automático, procesamiento, editor, exportar
     exported/     Vídeo terminado
+    photo/        Estudio de fotos
   core/           Reglas de montaje, sin interfaz ni plataforma
   engine/         Contrato del motor y sus implementaciones
   pipeline/       Flujos de montaje y exportación
@@ -133,8 +142,9 @@ Un archivo terminado en `.web.ts` sustituye al del mismo nombre en el navegador.
 | **3. Hecha en la web** | Estructura del montaje, motivos y aprendizaje, efectos, partículas, marcos, capas, diseño de sonido, ambientes, cambios de velocidad, igualado de tomas, un solo color, voz en off y 4K | Edición y reglas |
 | **3a. Hecha en la web** | Subtítulos con reconocimiento de voz local, encuadre por la cara | IA local |
 | **3b. Siguiente** | Compilar el motor Swift, probarlo en un iPhone y corregir lo que aparezca | Validación |
-| **4** | Llevar las fases 2 y 3 al motor Swift (AVVideoComposition, Core Image, Vision, Speech), con 4K | Edición |
-| **5** | Entender qué pasa en la escena, no solo qué aparece. Si necesita la nube: opcional, apagado y con permiso | IA |
+| **4** | Llevar las fases 2, 3 y 5 al motor Swift (AVVideoComposition, Core Image, Vision, Speech), con 4K | Edición |
+| **5. Hecha en la web** | Estudio de fotos: revelado, selecciones, borrado, recorte y guardado por lotes | Edición, reglas e IA local |
+| **6** | Entender qué pasa en la escena, no solo qué aparece. Si necesita la nube: opcional, apagado y con permiso | IA |
 
 La 3b va antes que la 4: todo lo demás se apoya en ese motor.
 
@@ -142,10 +152,11 @@ La 3b va antes que la 4: todo lo demás se apoya en ese motor.
 
 | Parte | Comprobado | Sin comprobar |
 | --- | --- | --- |
-| Reglas y flujos | 213 pruebas, tipos y lint | |
+| Reglas y flujos | 242 pruebas, tipos y lint | |
 | Efectos, transiciones, letras y colores | Dibujados uno a uno con el compositor real y revisados. Coste por fotograma medido sin tarjeta gráfica | Rendimiento y batería en un móvil real |
 | Versión web | Recorridos completos en Chromium para Linux a 320 y 390 px, 720p y 1080p, con vídeos sintéticos y fotos reales animadas. Fotos JPEG, PNG, WebP, AVIF y HEIC, giradas y de 48 megapíxeles. Vídeos H.264 hasta 4K y HEVC de 8 y 10 bits, HDR y girado. Conversión a 60 fps con un codificador lento y con la reproducción bloqueada: sin huecos mayores de 33 ms y cada imagen en su instante. En WebKitGTK, una grabación de iPhone a 60 fps conserva sus 244 fotogramas. Exportación en 4K. Tres grabaciones originales de iPhone y iPad con HDR y Dolby Vision, leídas en Chromium. Sincronía medida. Sin WebGL y sin decodificador de audio | Safari y iPhone reales, Chrome y Edge en Windows, vídeos reales, archivos largos |
 | Apple Log | Curva contra una referencia publicada. Color exportado contra la misma LUT aplicada con ffmpeg, sin desvío. Importar, montar y exportar en Chromium y en WebKitGTK, con H.264 y HEVC de 10 bits. Mezcla y fundido con vídeo normal | Un original en Apple Log de un iPhone, ProRes y el color de Safari en iOS: el material de prueba son grabaciones HDR de iPhone pasadas a Log |
+| Estudio de fotos | Cada ajuste, selección, recorte y borrado, en Chromium con gestos táctiles simulados y fotos reales. Sin tocar nada, el archivo guardado es idéntico al original salvo un nivel de 255. Fotos HEIC, giradas y de 24 megapíxeles. Abrir, ajustar, seleccionar con IA y guardar, también en WebKitGTK | Rendimiento, memoria y color en un iPhone real; pelo suelto y objetos finos en las selecciones |
 | Subtítulos y voz en off | Frases sintéticas en español, limpias, con ruido y con música: entre un 5 y un 7 % de palabras mal. Tiempos, cortes por frase y mezcla con la música, medidos | Personas reales hablando, acentos, audio largo |
 | Música y efectos de sonido | Pulso, volumen, equilibrio de frecuencias, bucles y colocación, medidos | Escucharlos |
 | App de iOS | El paquete JavaScript y el proyecto nativo se generan | Abrirla en un iPhone o en Expo Go |
