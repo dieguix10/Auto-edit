@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { Easing, FadeIn, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
@@ -23,6 +23,7 @@ import { Button } from '@/ui/Button';
 import { FormatPicker } from '@/ui/FormatPicker';
 import { success } from '@/ui/haptics';
 import { MediaThumb } from '@/ui/MediaThumb';
+import { router } from '@/ui/nav';
 import { NotFound } from '@/ui/NotFound';
 import { Notice } from '@/ui/Notice';
 import { Progress } from '@/ui/Progress';

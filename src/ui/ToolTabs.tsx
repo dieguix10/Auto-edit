@@ -1,5 +1,8 @@
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
+import Animated from 'react-native-reanimated';
 
+import { settle } from './Appear';
 import { tick } from './haptics';
 import { Icon, type IconName } from './Icon';
 import { Tap } from './Tap';
@@ -12,10 +15,27 @@ export interface ToolTab<T> {
   icon: IconName;
 }
 
+const LINE = 18;
+
 /** Barra de herramientas de un editor. `marked` señala las que ya tienen algo cambiado. */
 export function ToolTabs<T extends string>({ tabs, value, onChange, marked }: { tabs: ToolTab<T>[]; value: T; onChange: (id: T) => void; marked?: (id: T) => boolean }) {
+  const [spots, setSpots] = useState<Partial<Record<T, { x: number; width: number }>>>({});
+  const scroll = useRef<ScrollViewInstance>(null);
+  const wide = useRef(0);
+  const spot = spots[value];
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bar} contentContainerStyle={styles.row} accessibilityRole="tablist">
+    <ScrollView
+      ref={scroll}
+      onLayout={(e) => {
+        wide.current = e.nativeEvent.layout.width;
+      }}
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      style={styles.bar}
+      contentContainerStyle={styles.row}
+      accessibilityRole="tablist"
+    >
+      {spot ? <Animated.View style={[styles.line, { transform: [{ translateX: spot.x + (spot.width - LINE) / 2 }], transitionProperty: 'transform', transitionDuration: '320ms', transitionTimingFunction: settle }]} /> : null}
       {tabs.map((t) => {
         const active = t.id === value;
         return (
@@ -23,8 +43,15 @@ export function ToolTabs<T extends string>({ tabs, value, onChange, marked }: { 
             key={t.id}
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}
+            onLayout={(e) => {
+              const { x, width } = e.nativeEvent.layout;
+              setSpots((s) => ({ ...s, [t.id]: { x, width } }));
+            }}
             onPress={() => {
               tick();
+              // La elegida se centra: así asoman las de los dos lados.
+              const here = spots[t.id];
+              if (here) scroll.current?.scrollTo({ x: Math.max(0, here.x + here.width / 2 - wide.current / 2), animated: true });
               onChange(t.id);
             }}
             style={styles.tab}
@@ -46,6 +73,7 @@ const styles = StyleSheet.create({
   row: { flexGrow: 1, paddingTop: space.s, paddingHorizontal: space.xs },
   // El ancho deja la última pestaña visible a medias: se ve que hay más.
   tab: { flexGrow: 1, minWidth: 66, alignItems: 'center', gap: 4, paddingVertical: space.xs },
+  line: { position: 'absolute', left: 0, top: 0, width: LINE, height: 2, borderBottomLeftRadius: 2, borderBottomRightRadius: 2, backgroundColor: color.text },
   label: { fontSize: 11, lineHeight: 14 },
   mark: { position: 'absolute', top: 2, right: 18, width: 5, height: 5, borderRadius: 3, backgroundColor: color.beam },
 });

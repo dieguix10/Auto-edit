@@ -78,6 +78,7 @@ El motor Swift todavía no se ha compilado con las herramientas de Apple, así q
 | `npm run build:flat` | Genera la web en archivos sueltos en `dist-flat/` |
 | `python tools/compose_music.py` | Vuelve a sintetizar la música (necesita numpy, scipy y ffmpeg) |
 | `python tools/bake_log_luts.py <stillwell-film-luts>` | Vuelve a calcular las LUT de la comunidad (necesita numpy y opencolorio) |
+| `node tools/bake_covers.mjs` | Vuelve a pintar las portadas de plantillas y estilos (necesita Playwright) |
 
 ## Licencias de terceros
 

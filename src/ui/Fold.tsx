@@ -1,7 +1,8 @@
 import { useEffect, useRef, type ComponentRef, type ReactNode } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
-import Animated, { FadeIn } from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 
+import { Appear, settle } from './Appear';
 import { Icon, type IconName } from './Icon';
 import { Inset } from './Strip';
 import { Tap } from './Tap';
@@ -41,14 +42,14 @@ export function Fold({
         <Text variant="small" tone="faint" numberOfLines={1} style={styles.value}>
           {open ? '' : value}
         </Text>
-        <View style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }}>
+        <Animated.View style={{ transform: [{ rotate: open ? '180deg' : '0deg' }], transitionProperty: 'transform', transitionDuration: '260ms', transitionTimingFunction: settle }}>
           <Icon name="down" size={18} tint={color.faint} />
-        </View>
+        </Animated.View>
       </Tap>
       {open ? (
-        <Animated.View entering={FadeIn.duration(180)} style={styles.body}>
+        <Appear rise={-6} style={styles.body}>
           <Inset value={space.l}>{children}</Inset>
-        </Animated.View>
+        </Appear>
       ) : null}
     </View>
   );

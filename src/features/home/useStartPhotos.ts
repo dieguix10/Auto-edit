@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { useState } from 'react';
 
 import type { PhotoLook } from '@/core/photo/types';
@@ -6,6 +5,7 @@ import { usePhotos } from '@/data/photos';
 import type { FirstStep } from '@/features/photo/first';
 import { developAuto, renderCover } from '@/features/photo/render';
 import { useAddPhotos } from '@/features/photo/useAddPhotos';
+import { router } from '@/ui/nav';
 
 /** Elige fotos y las abre con el aspecto o la herramienta que se tocó en la portada. */
 export function useStartPhotos() {

@@ -14,6 +14,16 @@ const ART: Record<ArtId, number> = {
   product: require('../../public/art-product.jpg'),
   podcast: require('../../public/art-podcast.jpg'),
   pets: require('../../public/art-pets.jpg'),
+  canyon: require('../../public/art-canyon.jpg'),
+  lake: require('../../public/art-lake.jpg'),
+  trumpet: require('../../public/art-trumpet.jpg'),
+  autumn: require('../../public/art-autumn.jpg'),
+  sail: require('../../public/art-sail.jpg'),
+  rome: require('../../public/art-rome.jpg'),
+  house: require('../../public/art-house.jpg'),
+  city: require('../../public/art-city.jpg'),
+  court: require('../../public/art-court.jpg'),
+  car: require('../../public/art-car.jpg'),
 };
 
 /** Foto de cada tipo de vídeo. Los autores están en docs/FOTOS.md. */

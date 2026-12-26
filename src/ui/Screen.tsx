@@ -1,10 +1,10 @@
-import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { IconButton } from './Button';
+import { glides, router } from './nav';
 import { Inset } from './Strip';
 import { Text } from './Text';
 import { color, MAX_WIDTH, space } from './theme';
@@ -31,7 +31,7 @@ export function goBack() {
 export function Screen({ title, action, footer, onBack = goBack, scroll = true, backdrop, children }: Props) {
   const insets = useSafeAreaInsets();
   return (
-    <Animated.View entering={FadeIn.duration(200)} style={[styles.root, { paddingTop: insets.top }]}>
+    <Animated.View entering={glides ? undefined : FadeIn.duration(200)} style={[styles.root, { paddingTop: insets.top }]}>
       {backdrop}
       <View style={styles.header}>
         <IconButton icon="back" label="Volver" onPress={onBack} />

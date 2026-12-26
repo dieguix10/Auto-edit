@@ -1,13 +1,12 @@
-import { router } from 'expo-router';
-
 import { bytes, clock } from '@/core/format';
-import { STARTS, TEMPLATES, type StartId } from '@/core/templates';
+import { FEATURED, STARTS, type StartId } from '@/core/templates';
 import { useRecentExports, useRecentProjects } from '@/data/projects';
 import { chooseAhead } from '@/features/media/handoff';
 import { openProject, ProjectCard } from '@/features/media/ProjectCard';
 import { TemplateCard } from '@/features/media/TemplateCard';
 import type { IconName } from '@/ui/Icon';
 import { MediaThumb } from '@/ui/MediaThumb';
+import { lift, router } from '@/ui/nav';
 import { Tap } from '@/ui/Tap';
 import { Text } from '@/ui/Text';
 import { radius, space } from '@/ui/theme';
@@ -20,9 +19,6 @@ import { More, Shelf } from './Shelf';
 import { Stage } from './Stage';
 
 const ICONS: Record<StartId, IconName> = { auto: 'look', talk: 'voice', photos: 'photos', manual: 'hand' };
-
-/** Una de cada categoría, para que la portada enseñe variedad y no las primeras de la lista. */
-const FEATURED = ['reel', 'wedding', 'noir', 'memories', 'camcorder', 'highlights', 'one-color', 'ad', 'hook', 'party'].flatMap((id) => TEMPLATES.find((t) => t.id === id) ?? []);
 
 const begin = (query: string, photosOnly = false) => {
   chooseAhead(photosOnly ? 'photos' : 'all');
@@ -38,7 +34,11 @@ export function VideoHome() {
         pages={VIDEO_PAGES}
         action="Elegir vídeos"
         picture={(page, size) => (page.id === 'auto' ? <Montage {...size} /> : <Poster id={page.id} {...size} />)}
-        onGo={(page) => begin(page.id === 'auto' ? 'start=auto' : `style=${page.id}`)}
+        onGo={(page, photo) => {
+          if (page.id === 'auto') return begin('start=auto');
+          lift(photo);
+          begin(`style=${page.id}`);
+        }}
       />
 
       {projects.length > 0 ? (

@@ -1,13 +1,14 @@
-import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { CATEGORIES, TEMPLATES, type CategoryId } from '@/core/templates';
 import { usePresets, type Preset } from '@/data/presets';
 import { TemplateCard } from '@/features/media/TemplateCard';
+import { Appear } from '@/ui/Appear';
 import { IconButton } from '@/ui/Button';
 import { Chips } from '@/ui/Chips';
 import { ConfirmSheet } from '@/ui/ConfirmSheet';
+import { router } from '@/ui/nav';
 import { Section } from '@/ui/Section';
 import { TabPage } from '@/ui/TabPage';
 import { MAX_WIDTH, space } from '@/ui/theme';
@@ -37,11 +38,11 @@ export default function Templates() {
       ) : null}
       <View style={{ gap: space.l }}>
         <Chips label="Categoría" value={category} onChange={setCategory} options={[{ value: ALL, label: 'Todas' }, ...CATEGORIES.map((c) => ({ value: c.id, label: c.name }))]} />
-        <View style={styles.grid}>
+        <Appear key={category} style={styles.grid}>
           {shown.map((t) => (
             <TemplateCard key={t.id} template={t} width={card} onPress={() => router.push(`/project/new?template=${t.id}`)} />
           ))}
-        </View>
+        </Appear>
       </View>
       <ConfirmSheet
         visible={target != null}

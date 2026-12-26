@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useEffect, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
@@ -12,6 +12,7 @@ import { Backdrop } from '@/ui/Backdrop';
 import { Button, IconButton } from '@/ui/Button';
 import { ConfirmSheet } from '@/ui/ConfirmSheet';
 import { success } from '@/ui/haptics';
+import { router } from '@/ui/nav';
 import { NotFound } from '@/ui/NotFound';
 import { Notice } from '@/ui/Notice';
 import { goBack, Screen } from '@/ui/Screen';

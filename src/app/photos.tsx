@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
@@ -12,6 +11,7 @@ import { SaveSheet } from '@/features/photo/SaveSheet';
 import { clearPhotoProblem, useAddPhotos } from '@/features/photo/useAddPhotos';
 import { Button } from '@/ui/Button';
 import { ConfirmSheet } from '@/ui/ConfirmSheet';
+import { router } from '@/ui/nav';
 import { Notice } from '@/ui/Notice';
 import { Screen } from '@/ui/Screen';
 import { Tap } from '@/ui/Tap';

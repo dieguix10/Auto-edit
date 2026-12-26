@@ -31,7 +31,7 @@ export function Chips<T extends string>({
               tick();
               onChange(o.value);
             }}
-            style={[styles.chip, active && styles.active]}
+            style={[styles.chip, active && styles.active, { transitionProperty: 'backgroundColor', transitionDuration: '200ms' }]}
           >
             <Text variant="label" tone={active ? 'onLight' : 'dim'}>
               {o.label}

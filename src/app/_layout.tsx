@@ -14,6 +14,7 @@ import { usePresets } from '@/data/presets';
 import { useProjects } from '@/data/projects';
 import { flushWrites } from '@/data/storage';
 import { useTaste } from '@/data/taste';
+import { Arrival } from '@/ui/nav';
 import { hideSplash } from '@/ui/splash';
 import { color, font } from '@/ui/theme';
 
@@ -53,6 +54,7 @@ export default function RootLayout() {
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.bg } }}>
           <Stack.Screen name="project/[id]/processing" options={{ gestureEnabled: false, animation: 'fade' }} />
         </Stack>
+        <Arrival />
       </ThemeProvider>
     </SafeAreaProvider>
   );

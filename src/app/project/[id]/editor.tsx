@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -33,7 +33,9 @@ import { MusicPanel } from '@/features/studio/MusicPanel';
 import { SoundPanel } from '@/features/studio/SoundPanel';
 import { TitlePanel } from '@/features/studio/TitlePanel';
 import { TransitionPanel } from '@/features/studio/TransitionPanel';
+import { Appear } from '@/ui/Appear';
 import { Button, IconButton } from '@/ui/Button';
+import { router } from '@/ui/nav';
 import { NotFound } from '@/ui/NotFound';
 import { goBack } from '@/ui/Screen';
 import { Inset } from '@/ui/Strip';
@@ -326,38 +328,40 @@ function Editor({ project }: { project: Project }) {
           showsVerticalScrollIndicator={false}
         >
           <Inset value={space.gutter}>
-            {tab === 'clip' && clip && media ? <ClipPanel key={clip.id} clip={clip} clips={clips} media={media} settings={settings} history={history} log={logSwitch} /> : null}
-            {tab === 'music' ? (
-              <>
-                <MusicPanel {...panel} onListen={pauseAll} />
-                {settings.music?.bpm ? (
-                  <Button
-                    label="Ajustar los cortes a esta música"
-                    kind="secondary"
-                    onPress={() => history.apply((list) => alignToBeat(list, project.media, settings))}
-                  />
-                ) : null}
-              </>
-            ) : null}
-            {tab === 'color' ? <ColorPanel {...panel} sample={sample} media={project.media} /> : null}
-            {tab === 'effects' ? <EffectsPanel {...panel} sample={sample} /> : null}
-            {tab === 'sound' ? <SoundPanel {...panel} onListen={pauseAll} /> : null}
-            {tab === 'layers' ? (
-              <LayersPanel
-                items={overlays}
-                selected={layer}
-                time={now}
-                total={total}
-                onSelect={selectLayer}
-                set={(next) => history.applySettings({ overlays: next })}
-                drag={(next) => history.previewSettings({ overlays: next })}
-                begin={history.checkpoint}
-              />
-            ) : null}
-            {tab === 'title' ? <TitlePanel {...panel} /> : null}
-            {tab === 'transitions' ? <TransitionPanel {...panel} kinds={engine.canCompose} /> : null}
-            {tab === 'captions' ? <CaptionsPanel project={project} time={now} task={transcription} history={history} onSeek={goTo} /> : null}
-            {tab === 'voice' ? <VoicePanel settings={settings} time={now} voiceover={voiceover} set={history.applySettings} drag={history.previewSettings} begin={history.checkpoint} onSeek={goTo} /> : null}
+            <Appear style={{ gap: space.l }}>
+              {tab === 'clip' && clip && media ? <ClipPanel key={clip.id} clip={clip} clips={clips} media={media} settings={settings} history={history} log={logSwitch} /> : null}
+              {tab === 'music' ? (
+                <>
+                  <MusicPanel {...panel} onListen={pauseAll} />
+                  {settings.music?.bpm ? (
+                    <Button
+                      label="Ajustar los cortes a esta música"
+                      kind="secondary"
+                      onPress={() => history.apply((list) => alignToBeat(list, project.media, settings))}
+                    />
+                  ) : null}
+                </>
+              ) : null}
+              {tab === 'color' ? <ColorPanel {...panel} sample={sample} media={project.media} /> : null}
+              {tab === 'effects' ? <EffectsPanel {...panel} sample={sample} /> : null}
+              {tab === 'sound' ? <SoundPanel {...panel} onListen={pauseAll} /> : null}
+              {tab === 'layers' ? (
+                <LayersPanel
+                  items={overlays}
+                  selected={layer}
+                  time={now}
+                  total={total}
+                  onSelect={selectLayer}
+                  set={(next) => history.applySettings({ overlays: next })}
+                  drag={(next) => history.previewSettings({ overlays: next })}
+                  begin={history.checkpoint}
+                />
+              ) : null}
+              {tab === 'title' ? <TitlePanel {...panel} /> : null}
+              {tab === 'transitions' ? <TransitionPanel {...panel} kinds={engine.canCompose} /> : null}
+              {tab === 'captions' ? <CaptionsPanel project={project} time={now} task={transcription} history={history} onSeek={goTo} /> : null}
+              {tab === 'voice' ? <VoicePanel settings={settings} time={now} voiceover={voiceover} set={history.applySettings} drag={history.previewSettings} begin={history.checkpoint} onSeek={goTo} /> : null}
+            </Appear>
           </Inset>
         </ScrollView>
       )}

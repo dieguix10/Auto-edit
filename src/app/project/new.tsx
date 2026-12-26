@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 
@@ -25,8 +25,10 @@ import { useCover, type Coverable } from '@/features/media/useCover';
 import { errorMessage } from '@/engine/types';
 import { Button } from '@/ui/Button';
 import { FormatPicker } from '@/ui/FormatPicker';
+import { LANDING } from '@/ui/hero';
 import { Icon } from '@/ui/Icon';
 import { Loader } from '@/ui/Loader';
+import { router } from '@/ui/nav';
 import { Notice } from '@/ui/Notice';
 import { Screen } from '@/ui/Screen';
 import { Section } from '@/ui/Section';
@@ -268,7 +270,9 @@ function Intro({ template }: { template: Coverable & { summary?: string } }) {
     : [];
   return (
     <View style={styles.intro}>
-      <Image source={cover} style={styles.cover} contentFit="cover" transition={160} />
+      <View nativeID={LANDING} style={styles.cover}>
+        <Image source={cover} style={StyleSheet.absoluteFill} contentFit="cover" transition={160} />
+      </View>
       <View style={{ flex: 1, gap: 4 }}>
         <Text variant="title">{template.summary ?? 'Tu estilo guardado'}</Text>
         <Text variant="small" tone="dim">
@@ -281,7 +285,7 @@ function Intro({ template }: { template: Coverable & { summary?: string } }) {
 
 const styles = StyleSheet.create({
   intro: { flexDirection: 'row', alignItems: 'center', gap: space.l },
-  cover: { width: 84, height: 105, borderRadius: radius.m, backgroundColor: color.raised },
+  cover: { width: 84, height: 105, borderRadius: radius.m, overflow: 'hidden', backgroundColor: color.raised },
   empty: { height: 208, borderRadius: radius.l, backgroundColor: color.surface, alignItems: 'center', justifyContent: 'center', gap: space.l },
   plus: { width: 48, height: 48, borderRadius: radius.full, backgroundColor: color.text, alignItems: 'center', justifyContent: 'center' },
   only: { flexDirection: 'row', gap: space.s },

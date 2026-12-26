@@ -123,11 +123,15 @@ modules/
 tests/            Pruebas de reglas y flujos
 public/           Música, fotos (autores en docs/FOTOS.md), modelo de reconocimiento e iconos
 scripts/          Versión web instalable, versión de archivos sueltos y presentación de arranque (splash.mjs)
-tools/            Generadores de la música y de las LUT
+tools/            Generadores de la música, de las LUT y de las portadas
 .github/          Publicación automática en GitHub Pages
 ```
 
 Un archivo terminado en `.web.ts` sustituye al del mismo nombre en el navegador.
+
+**El paso entre pantallas** (`ui/nav.web.ts`). La pila de expo-router no se anima en la web, así que lo hace el navegador con View Transitions: fotografía la pantalla que se va y mueve las dos. Por eso `router` se importa de `@/ui/nav` y no de `expo-router`. Una foto pasada a `lift` antes de navegar viaja hasta la que lleve `nativeID={LANDING}` y vuelve a su sitio al regresar. Lo que ocupa el móvil por completo, como abrir una foto grande, espera a `landed()`. Donde no hay soporte o se pide menos movimiento, la pantalla cambia sin más.
+
+**Las portadas** de plantillas y estilos vienen pintadas en `public/cover-*.jpg` por el propio compositor (`tools/bake_covers.mjs`). Hay que repetirlas si cambian sus ajustes o su foto; `tests/covers.test.ts` avisa.
 
 **La línea de tiempo** (`features/editor/Timeline.tsx`) recorta arrastrando los bordes del clip. Mientras dura el gesto solo se mueve la copia local (`useTrimDrag.ts`), y el proyecto se guarda como mucho cada 60 ms; al soltar, la tira se recoloca sin saltos. Las cuentas están en `core/timeline.ts` y los fotogramas en `film.ts`, anclados al original. En el navegador, `useTouchGuard.web.ts` impide que el gesto desplace la página o vuelva atrás.
 

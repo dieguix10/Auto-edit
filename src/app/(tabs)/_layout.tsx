@@ -2,7 +2,9 @@ import { Tabs } from 'expo-router/js-tabs';
 import { StyleSheet, View, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { TAB_BAR_ID } from '@/ui/hero';
 import { Icon, type IconName } from '@/ui/Icon';
+import { crossfade } from '@/ui/nav';
 import { Tap } from '@/ui/Tap';
 import { Text } from '@/ui/Text';
 import { color, MAX_WIDTH } from '@/ui/theme';
@@ -19,7 +21,7 @@ export default function TabsLayout() {
     <Tabs
       screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: color.bg } }}
       tabBar={({ state, navigateToTab }) => (
-        <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom - 6, 8) }]} accessibilityRole="tablist">
+        <View nativeID={TAB_BAR_ID} style={[styles.bar, { paddingBottom: Math.max(insets.bottom - 6, 8) }]} accessibilityRole="tablist">
           <View style={styles.inner}>
             {state.routes.map((route, i) => {
               const tab = TABS[route.name];
@@ -30,7 +32,7 @@ export default function TabsLayout() {
                   key={route.key}
                   accessibilityRole="tab"
                   accessibilityState={{ selected: active }}
-                  onPress={() => navigateToTab(route.key)}
+                  onPress={() => (active ? navigateToTab(route.key) : crossfade(() => navigateToTab(route.key)))}
                   style={styles.tab}
                 >
                   <Icon name={tab.icon} size={21} tint={active ? color.text : color.faint} />

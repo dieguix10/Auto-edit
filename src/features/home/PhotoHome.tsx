@@ -1,8 +1,8 @@
-import { router } from 'expo-router';
 import { View } from 'react-native';
 
 import { useRecentPhotos } from '@/data/photos';
 import { PhotoTile } from '@/features/photo/PhotoTile';
+import { router } from '@/ui/nav';
 import { Notice } from '@/ui/Notice';
 import { space } from '@/ui/theme';
 

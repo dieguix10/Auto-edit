@@ -1,6 +1,6 @@
 # Fotos de la interfaz
 
-Las fotos de los estilos y de los antes y después son de dominio público (CC0): se pueden usar, cambiar y repartir sin pedir permiso. Se citan aquí para saber de dónde sale cada una.
+Las fotos de los estilos, las plantillas y de los antes y después son de dominio público (CC0): se pueden usar, cambiar y repartir sin pedir permiso. Se citan aquí para saber de dónde sale cada una.
 
 | Archivo | Autor o colección | Origen |
 | --- | --- | --- |
@@ -13,8 +13,18 @@ Las fotos de los estilos y de los antes y después son de dominio público (CC0)
 | `art-memories` | Helena Lopes | stocksnap.io/photo/friends-hugging-6ZYX4YY4IR |
 | `art-food` | rawpixel | rawpixel.com/image/3283054 |
 | `art-product` | Anthony Delanoix | unsplash.com/photos/YZzkUW3Tn_g |
-| `art-podcast` | rawpixel | rawpixel.com/image/3293844 |
+| `art-podcast` | StockSnap | stocksnap.io, en el tema Loudness de Automattic (`guest-1`) |
 | `art-pets` | Buddies of Budgie | github.com/BuddiesOfBudgie/budgie-backgrounds, `oakland-zoo-otters` |
+| `art-canyon` | Jad Limcaco | unsplash.com/photos/JEq_2UJoTtg |
+| `art-lake` | Sean Afnan | unsplash.com/photos/i17Ln-C-qhE |
+| `art-trumpet` | PxHere | pxhere.com, en el tema Boxed Bio de Automattic (`trumpet-detail`) |
+| `art-autumn` | Sebastian Unrau | unsplash.com/photos/CoD2Q92UaEg |
+| `art-sail` | Monika Stawowy | pxhere.com/en/photo/682791 |
+| `art-rome` | Buddies of Budgie | github.com/BuddiesOfBudgie/budgie-backgrounds, `roman-colosseum` |
+| `art-house` | rawpixel | rawpixel.com/image/430392 |
+| `art-city` | Buddies of Budgie | github.com/BuddiesOfBudgie/budgie-backgrounds, `singaporean-cityscape` |
+| `art-court` | PxHere | pxhere.com/en/photo/25480 |
+| `art-car` | Scott Webb | unsplash.com/photos/ivIPed6YAYQ |
 | `look-auto` | PxHere | pxhere.com/en/photo/1408960 |
 | `look-portra` | Foodiesfeed | foodiesfeed.com/free-food-photo/woman-in-a-warm-blanket-holding-a-cup-of-coffee |
 | `look-gold` | PxHere | pxhere.com/en/photo/892271 |

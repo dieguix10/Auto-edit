@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -7,6 +6,7 @@ import { totalDuration } from '@/core/timeline';
 import type { Project } from '@/core/types';
 import { Icon } from '@/ui/Icon';
 import { MediaThumb } from '@/ui/MediaThumb';
+import { router } from '@/ui/nav';
 import { Tap } from '@/ui/Tap';
 import { Text } from '@/ui/Text';
 import { radius, space } from '@/ui/theme';

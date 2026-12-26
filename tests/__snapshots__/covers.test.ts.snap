@@ -1,0 +1,36 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`las portadas son las de estos ajustes 1`] = `
+{
+  "ad": "be99b22c487b",
+  "camcorder": "fd32d6e4ed0d",
+  "drift": "60cc8bffbf4b",
+  "grwm": "b8040ec060a6",
+  "highlights": "a9cbcd22e408",
+  "hook": "bbd463724c80",
+  "interview": "4fb25c7f90e2",
+  "memories": "a1b9605788bd",
+  "menu": "d5e518db554b",
+  "noir": "919d89d745e5",
+  "one-color": "0f3d4334d52f",
+  "party": "3e0f28613e1e",
+  "pets": "d765426e1473",
+  "postcard": "33bf10ee04c8",
+  "reel": "5708dc8a4661",
+  "road": "00ec51e33785",
+  "short-film": "c90807261071",
+  "style-cinematic": "e03b513c65df",
+  "style-event": "7f776a1d56ed",
+  "style-food": "76d68f7b04a3",
+  "style-memories": "ffdce79219d9",
+  "style-podcast": "4fb25c7f90e2",
+  "style-product": "01b78eec26c9",
+  "style-social": "ff0906aca906",
+  "style-sport": "7f43a3e5feb1",
+  "style-travel": "a29c2f06d1cb",
+  "style-vlog": "8829b2f6c1b4",
+  "teaser": "d531c6907ab3",
+  "trip": "72ca30040feb",
+  "wedding": "f16ac3da31c7",
+}
+`;

@@ -2,17 +2,19 @@ import { Image } from 'expo-image';
 import { StyleSheet, View } from 'react-native';
 import Animated, { useReducedMotion } from 'react-native-reanimated';
 
-import type { StyleId } from '@/core/types';
+import type { ArtId } from '@/core/types';
 import { art } from '@/data/art';
 import { space } from '@/ui/theme';
 
+import { DRIFT } from './layout';
+
 /** Lo que dura cada plano, en segundos: desiguales, como en un montaje a ritmo. */
-const SHOTS: { id: StyleId; seconds: number }[] = [
+const SHOTS: { id: ArtId; seconds: number }[] = [
   { id: 'memories', seconds: 3.4 },
-  { id: 'cinematic', seconds: 2.6 },
+  { id: 'sail', seconds: 2.6 },
   { id: 'sport', seconds: 1.8 },
-  { id: 'vlog', seconds: 3 },
-  { id: 'travel', seconds: 2.4 },
+  { id: 'canyon', seconds: 3 },
+  { id: 'pets', seconds: 2.4 },
 ];
 const TOTAL = SHOTS.reduce((sum, s) => sum + s.seconds, 0);
 const DISSOLVE = 0.7;
@@ -77,7 +79,8 @@ function Cuts({ tint }: { tint: string }) {
 }
 
 const styles = StyleSheet.create({
-  line: { position: 'absolute', left: space.gutter, right: space.gutter, bottom: space.gutter, height: 3, overflow: 'hidden' },
+  // La imagen es algo más ancha que su marco: el margen cuenta desde el marco.
+  line: { position: 'absolute', left: DRIFT + space.l, right: DRIFT + space.l, bottom: space.l, height: 3, overflow: 'hidden' },
   done: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, overflow: 'hidden' },
   cuts: { flexDirection: 'row', gap: 4 },
 });

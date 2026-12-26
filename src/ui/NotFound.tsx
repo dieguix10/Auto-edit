@@ -1,6 +1,5 @@
-import { router } from 'expo-router';
-
 import { Button } from './Button';
+import { router } from './nav';
 import { Screen } from './Screen';
 import { Text } from './Text';
 

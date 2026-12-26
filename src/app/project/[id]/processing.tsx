@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
@@ -25,6 +25,7 @@ import { success } from '@/ui/haptics';
 import { Icon } from '@/ui/Icon';
 import { Loader } from '@/ui/Loader';
 import { MediaThumb } from '@/ui/MediaThumb';
+import { router } from '@/ui/nav';
 import { NotFound } from '@/ui/NotFound';
 import { Notice } from '@/ui/Notice';
 import { Progress } from '@/ui/Progress';

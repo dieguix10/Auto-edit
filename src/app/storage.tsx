@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 
 import { bytes, plural } from '@/core/format';
@@ -8,6 +7,7 @@ import { projectBytes, useProjects, useRecentProjects } from '@/data/projects';
 import { engine } from '@/engine/engine';
 import { IconButton } from '@/ui/Button';
 import { ConfirmSheet } from '@/ui/ConfirmSheet';
+import { router } from '@/ui/nav';
 import { Screen } from '@/ui/Screen';
 import { Group, Row } from '@/ui/Section';
 import { Text } from '@/ui/Text';

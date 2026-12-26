@@ -3,7 +3,7 @@
 export type OutputFormat = '9:16' | '16:9' | '4:5' | '1:1';
 export type StyleId = 'cinematic' | 'travel' | 'vlog' | 'social' | 'sport' | 'event' | 'memories' | 'food' | 'product' | 'podcast';
 /** Foto de un estilo o, para plantillas con un tema propio, otra. */
-export type ArtId = StyleId | 'pets';
+export type ArtId = StyleId | 'pets' | 'canyon' | 'lake' | 'trumpet' | 'autumn' | 'sail' | 'rome' | 'house' | 'city' | 'court' | 'car';
 export type TransitionLevel = 'none' | 'soft' | 'strong';
 export type TransitionKind = 'black' | 'dissolve' | 'flash' | 'zoom' | 'whip' | 'slide' | 'spin' | 'blur' | 'glitch' | 'leak';
 /** `mixed` reparte varias según lo fuerte que sea cada corte. */

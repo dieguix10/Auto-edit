@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
@@ -12,11 +11,12 @@ import { createId } from '@/core/id';
 import { usePhotos, type PhotoDoc } from '@/data/photos';
 import { usePreferences } from '@/data/preferences';
 import type { Histogram, PhotoLab } from '@/engine/photoTypes';
+import { Appear } from '@/ui/Appear';
 import { Button, IconButton } from '@/ui/Button';
 import { ConfirmSheet } from '@/ui/ConfirmSheet';
 import { tick } from '@/ui/haptics';
 import { Icon } from '@/ui/Icon';
-import { Loader } from '@/ui/Loader';
+import { router } from '@/ui/nav';
 import { Notice } from '@/ui/Notice';
 import { goBack } from '@/ui/Screen';
 import { Sheet } from '@/ui/Sheet';
@@ -35,6 +35,7 @@ import { LookPanel } from './panels/LookPanel';
 import { MasksPanel } from './panels/MasksPanel';
 import { MixerPanel } from './panels/MixerPanel';
 import { WheelsPanel } from './panels/WheelsPanel';
+import { Opening } from './Opening';
 import { PhotoStage } from './PhotoStage';
 import { SaveSheet } from './SaveSheet';
 import type { StageMode } from './stage';
@@ -67,7 +68,7 @@ const PICK_HINT: Record<Picking, string> = {
 
 const FIRST_TOOL: Record<FirstStep, Part> = { auto: 'light', blur: 'masks', mono: 'masks', erase: 'patches', crop: 'crop' };
 
-export function PhotoStudio({ doc, uri, first }: { doc: PhotoDoc; uri: string; /** Lo que se tocó en la portada. */ first?: FirstStep }) {
+export function PhotoStudio({ doc, uri, first }: { doc: PhotoDoc; /** Falta un instante, mientras se busca el archivo. */ uri: string | null; /** Lo que se tocó en la portada. */ first?: FirstStep }) {
   const insets = useSafeAreaInsets();
   const window = useWindowDimensions();
   const actions = usePhotoEdit(doc.id);
@@ -176,6 +177,7 @@ export function PhotoStudio({ doc, uri, first }: { doc: PhotoDoc; uri: string; /
       </View>
 
       <View style={{ flex: 1 }}>
+        {uri ? (
         <PhotoStage
           uri={uri}
           edit={edit}
@@ -204,9 +206,13 @@ export function PhotoStudio({ doc, uri, first }: { doc: PhotoDoc; uri: string; /
             }
           }}
         />
-        {!lab ? (
+        ) : null}
+        {!lab && !error ? <Opening doc={doc} /> : null}
+        {!lab && error ? (
           <View style={styles.wait}>
-            {error ? <Notice kind="error" title="No se ha podido abrir">{error}</Notice> : <Loader size={44} label="Abriendo la foto" />}
+            <Notice kind="error" title="No se ha podido abrir">
+              {error}
+            </Notice>
           </View>
         ) : null}
         {lab && error ? (
@@ -244,30 +250,32 @@ export function PhotoStudio({ doc, uri, first }: { doc: PhotoDoc; uri: string; /
 
       <ScrollView key={`${tool}:${mask?.id ?? ''}`} style={{ height, flexGrow: 0 }} contentContainerStyle={styles.panel} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <Inset value={space.gutter}>
-          {!lab ? null : tool === 'look' ? (
-            <LookPanel actions={actions} lab={lab} />
-          ) : tool === 'light' ? (
-            <LightPanel actions={actions} />
-          ) : tool === 'color' ? (
-            <PhotoColorPanel actions={actions} picking={picking === 'grey'} onPick={() => pick('grey')} />
-          ) : tool === 'crop' ? (
-            <CropPanel actions={actions} lab={lab} />
-          ) : tool === 'masks' ? (
-            <MasksPanel actions={actions} tool={masks} picking={picking === 'object' || picking === 'color' ? picking : null} onPick={setPicking} />
-          ) : tool === 'patches' ? (
-            <HealPanel actions={actions} size={healSize} onSize={setHealSize} />
-          ) : tool === 'detail' ? (
-            <DetailPanel actions={actions} />
-          ) : tool === 'curves' ? (
-            <CurvePanel actions={actions} histogram={histogram} />
-          ) : tool === 'mixer' ? (
-            <MixerPanel actions={actions} value={hue} onChange={setHue} picking={picking === 'hue'} onPick={() => pick('hue')} />
-          ) : tool === 'wheels' ? (
-            <WheelsPanel actions={actions} />
-          ) : (
-            <FinishPanel actions={actions} />
-          )}
-          {lab && !OWN_RESET.includes(tool) && isTouched(edit, tool) ? <Button label={`Restablecer ${TOOLS.find((t) => t.id === tool)!.label.toLowerCase()}`} kind="plain" onPress={() => set((e) => resetPart(e, tool))} /> : null}
+          <Appear key={lab ? 'ready' : 'wait'} style={{ gap: space.l }}>
+            {!lab ? null : tool === 'look' ? (
+              <LookPanel actions={actions} lab={lab} />
+            ) : tool === 'light' ? (
+              <LightPanel actions={actions} />
+            ) : tool === 'color' ? (
+              <PhotoColorPanel actions={actions} picking={picking === 'grey'} onPick={() => pick('grey')} />
+            ) : tool === 'crop' ? (
+              <CropPanel actions={actions} lab={lab} />
+            ) : tool === 'masks' ? (
+              <MasksPanel actions={actions} tool={masks} picking={picking === 'object' || picking === 'color' ? picking : null} onPick={setPicking} />
+            ) : tool === 'patches' ? (
+              <HealPanel actions={actions} size={healSize} onSize={setHealSize} />
+            ) : tool === 'detail' ? (
+              <DetailPanel actions={actions} />
+            ) : tool === 'curves' ? (
+              <CurvePanel actions={actions} histogram={histogram} />
+            ) : tool === 'mixer' ? (
+              <MixerPanel actions={actions} value={hue} onChange={setHue} picking={picking === 'hue'} onPick={() => pick('hue')} />
+            ) : tool === 'wheels' ? (
+              <WheelsPanel actions={actions} />
+            ) : (
+              <FinishPanel actions={actions} />
+            )}
+            {lab && !OWN_RESET.includes(tool) && isTouched(edit, tool) ? <Button label={`Restablecer ${TOOLS.find((t) => t.id === tool)!.label.toLowerCase()}`} kind="plain" onPress={() => set((e) => resetPart(e, tool))} /> : null}
+          </Appear>
         </Inset>
       </ScrollView>
 

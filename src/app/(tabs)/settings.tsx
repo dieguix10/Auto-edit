@@ -1,5 +1,4 @@
 import Constants from 'expo-constants';
-import { router } from 'expo-router';
 import { View } from 'react-native';
 
 import { bytes, plural } from '@/core/format';
@@ -11,6 +10,7 @@ import { useTaste } from '@/data/taste';
 import { engine } from '@/engine/engine';
 import { Button } from '@/ui/Button';
 import { FormatPicker } from '@/ui/FormatPicker';
+import { router } from '@/ui/nav';
 import { Notice } from '@/ui/Notice';
 import { Group, Row, Section } from '@/ui/Section';
 import { Segmented } from '@/ui/Segmented';

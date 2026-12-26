@@ -8,6 +8,7 @@ import type { PhotoEdit } from '@/core/photo/types';
 
 import { deleteFile, importFile } from './mediaStore';
 import { writeJsonSoon } from './storage';
+import { loadThumbnail } from './useThumbnail';
 
 export interface PhotoDoc {
   id: string;
@@ -92,6 +93,8 @@ export const usePhotos = create<State>((set, get) => {
 
     setCover: async (id, cover) => {
       const { ref } = await importFile({ uri: '', name: 'miniatura.jpg', file: cover });
+      // La portada puede estar tapada por el estudio: así, al volver, la encuentra lista.
+      await loadThumbnail({ ref, kind: 'photo' }, 0);
       const doc = get().photos[id];
       if (!doc) return deleteFile(ref);
       commit({ photos: { ...get().photos, [id]: { ...doc, cover: ref } } });

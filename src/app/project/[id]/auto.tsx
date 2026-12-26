@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
@@ -27,6 +27,7 @@ import { ConfirmSheet } from '@/ui/ConfirmSheet';
 import { Fold } from '@/ui/Fold';
 import { FormatPicker } from '@/ui/FormatPicker';
 import { success } from '@/ui/haptics';
+import { router } from '@/ui/nav';
 import { NotFound } from '@/ui/NotFound';
 import { Notice } from '@/ui/Notice';
 import { Screen } from '@/ui/Screen';

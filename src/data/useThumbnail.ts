@@ -6,7 +6,12 @@ import { resolveUri } from './mediaStore';
 import { extractFrame, type ThumbnailSource } from './thumbnails';
 
 const cache = new Map<string, Promise<ThumbnailSource | null>>();
+/** Los que ya están: se enseñan al momento, sin pasar por el hueco vacío. */
+const ready = new Map<string, ThumbnailSource>();
 const MAX_CACHED = 120;
+
+const snap = (time: number) => Math.round(time * 2) / 2;
+const keyOf = ({ ref, kind }: Pick<MediaItem, 'ref' | 'kind'>, at: number) => `${ref}@${kind === 'photo' ? 0 : at}`;
 
 /** Extraer fotogramas abre un decodificador; más de dos a la vez ralentiza la reproducción. */
 let running = 0;
@@ -23,8 +28,8 @@ async function limited<T>(job: () => Promise<T>): Promise<T> {
 }
 
 export function loadThumbnail(media: Pick<MediaItem, 'ref' | 'kind'>, time: number): Promise<ThumbnailSource | null> {
-  const at = Math.round(time * 2) / 2;
-  const key = `${media.ref}@${media.kind === 'photo' ? 0 : at}`;
+  const at = snap(time);
+  const key = keyOf(media, at);
   const known = cache.get(key);
   if (known) return known;
   const loading = (async () => {
@@ -37,15 +42,20 @@ export function loadThumbnail(media: Pick<MediaItem, 'ref' | 'kind'>, time: numb
     return null;
   });
   cache.set(key, loading);
-  if (cache.size > MAX_CACHED) cache.delete(cache.keys().next().value as string);
+  void loading.then((source) => source && cache.has(key) && ready.set(key, source));
+  if (cache.size > MAX_CACHED) {
+    const oldest = cache.keys().next().value as string;
+    cache.delete(oldest);
+    ready.delete(oldest);
+  }
   return loading;
 }
 
 export function useThumbnail(media: Pick<MediaItem, 'ref' | 'kind'> | undefined, time: number): ThumbnailSource | null {
-  const [source, setSource] = useState<ThumbnailSource | null>(null);
+  const at = snap(time);
+  const [last, setLast] = useState<{ ref: string; source: ThumbnailSource } | null>(null);
   const ref = media?.ref;
   const kind = media?.kind;
-  const at = Math.round(time * 2) / 2;
   const shown = useRef(false);
   useEffect(() => {
     if (!ref || !kind) return;
@@ -54,7 +64,7 @@ export function useThumbnail(media: Pick<MediaItem, 'ref' | 'kind'> | undefined,
     const timer = setTimeout(
       () =>
         void loadThumbnail({ ref, kind }, at).then((s) => {
-          if (alive && s) setSource(s);
+          if (alive && s) setLast({ ref, source: s });
         }),
       shown.current ? 120 : 0,
     );
@@ -64,5 +74,6 @@ export function useThumbnail(media: Pick<MediaItem, 'ref' | 'kind'> | undefined,
       clearTimeout(timer);
     };
   }, [ref, kind, at]);
-  return source;
+  // Mientras llega el fotograma nuevo vale el anterior, pero solo si es del mismo archivo: el otro puede haberse borrado ya.
+  return (media && ready.get(keyOf(media, at))) || (last?.ref === ref ? last?.source : null) || null;
 }
