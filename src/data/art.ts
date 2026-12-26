@@ -1,8 +1,8 @@
 import type { ImageSource } from 'expo-image';
 
-import type { StyleId } from '@/core/types';
+import type { ArtId } from '@/core/types';
 
-const ART: Record<StyleId, number> = {
+const ART: Record<ArtId, number> = {
   cinematic: require('../../public/art-cinematic.jpg'),
   travel: require('../../public/art-travel.jpg'),
   vlog: require('../../public/art-vlog.jpg'),
@@ -13,10 +13,11 @@ const ART: Record<StyleId, number> = {
   food: require('../../public/art-food.jpg'),
   product: require('../../public/art-product.jpg'),
   podcast: require('../../public/art-podcast.jpg'),
+  pets: require('../../public/art-pets.jpg'),
 };
 
-/** Ilustraciones propias de cada tipo de vídeo, generadas por tools/render_art.py. */
-export const art = (style: StyleId): ImageSource | number => ART[style];
+/** Foto de cada tipo de vídeo. Los autores están en docs/FOTOS.md. */
+export const art = (id: ArtId): ImageSource | number => ART[id];
 
 export type LookArt = 'auto' | 'portra' | 'gold' | 'velvia' | 'ektar' | 'noir';
 const LOOK_ART: Record<LookArt, [number, number]> = {

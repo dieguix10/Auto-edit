@@ -1,10 +1,8 @@
 import { router } from 'expo-router';
 import { View } from 'react-native';
 
-import { lookArt } from '@/data/art';
 import { useRecentPhotos } from '@/data/photos';
 import { PhotoTile } from '@/features/photo/PhotoTile';
-import { Icon } from '@/ui/Icon';
 import { Notice } from '@/ui/Notice';
 import { space } from '@/ui/theme';
 
@@ -12,10 +10,8 @@ import { Options } from './Options';
 import { PHOTO_PAGES, PHOTO_STEPS } from './pages';
 import { Wipe } from './Pictures';
 import { More, Shelf } from './Shelf';
-import { Stage, type StagePage } from './Stage';
+import { Stage } from './Stage';
 import { useStartPhotos } from './useStartPhotos';
-
-const PAGES = PHOTO_PAGES.map((p) => ({ ...p, thumb: p.look ? lookArt(p.id)[1] : <Icon name="auto" size={18} />, isSymbol: !p.look })) satisfies StagePage[];
 
 export function PhotoHome() {
   const photos = useRecentPhotos();
@@ -23,7 +19,7 @@ export function PhotoHome() {
   return (
     <>
       <View style={{ gap: space.l }}>
-        <Stage pages={PAGES} action="Elegir fotos" busy={busy} picture={(page, size) => <Wipe id={page.id} {...size} />} onGo={(page) => void start(page.look ? { look: page.look } : { step: 'auto' })} />
+        <Stage pages={PHOTO_PAGES} action="Elegir fotos" busy={busy} picture={(page, size) => <Wipe id={page.id} {...size} />} onGo={(page) => void start(page.look ? { look: page.look } : { step: 'auto' })} />
         {error ? (
           <View style={{ paddingHorizontal: space.gutter }}>
             <Notice kind="error">{error}</Notice>

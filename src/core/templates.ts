@@ -2,7 +2,7 @@ import { DEFAULT_COLOR } from './color';
 import { NO_DESIGN, NO_EFFECTS } from './effects';
 import { chooseTrack } from './music';
 import { makeSettings } from './styles';
-import type { ColorSettings, EditSettings, EffectSettings, LookId, SoundDesign, StyleId, TitleSettings } from './types';
+import type { ArtId, ColorSettings, EditSettings, EffectSettings, LookId, SoundDesign, TitleSettings } from './types';
 
 export type CategoryId = 'cine' | 'viajes' | 'redes' | 'personas' | 'accion' | 'negocio';
 
@@ -20,8 +20,8 @@ export interface Template {
   name: string;
   summary: string;
   category: CategoryId;
-  /** Ilustración de portada. */
-  art: StyleId;
+  /** Foto de portada. */
+  art: ArtId;
   settings: EditSettings;
 }
 
@@ -34,8 +34,8 @@ interface Extras {
   effects?: Partial<EffectSettings>;
   design?: Partial<SoundDesign>;
   title?: Partial<TitleSettings>;
-  /** Ilustración, si la de su estilo no es la que mejor lo cuenta. */
-  art?: StyleId;
+  /** Foto, si la de su estilo no es la que mejor lo cuenta. */
+  art?: ArtId;
 }
 
 const template = (id: string, name: string, summary: string, category: CategoryId, over: Over, { track, look, color, effects, design, title, art }: Extras): Template => ({
@@ -73,7 +73,7 @@ export const TEMPLATES: Template[] = [
   template('wedding', 'Boda', 'Luz suave y música íntima', 'personas', { style: 'event', format: '16:9', targetDuration: 90, transition: 'dissolve', transitions: 'strong', priority: 'calm', subject: 'person' }, { track: 'carta', look: 'golden', effects: { glow: 0.45, atmosphere: 'bokeh', atmosphereAmount: 0.35 }, title: { style: 'serif', seconds: 4 } }),
   template('party', 'Fiesta', 'Confeti, luces y baile', 'personas', { style: 'event', format: '9:16', targetDuration: 30, transition: 'mixed', beat: 'beat', subject: 'person' }, { track: 'verbena', look: 'neon', effects: { pulse: 0.7, atmosphere: 'confetti', atmosphereAmount: 0.5 }, design: FULL, title: { style: 'neon', anim: 'pop' } }),
   template('memories', 'Álbum familiar', 'Fotos y vídeos, como antes', 'personas', { style: 'memories', format: '4:5', targetDuration: 60, transition: 'dissolve', transitions: 'strong', fit: 'blur', subject: 'person' }, { track: 'domingo', look: 'film', effects: { film: 0.5, leak: 0.3 }, design: { ambience: 'vinyl', ambienceLevel: 0.3 }, title: { style: 'hand' } }),
-  template('pets', 'Mi mascota', 'Siempre en el encuadre', 'personas', { style: 'vlog', format: '9:16', targetDuration: 15, transition: 'slide', subject: 'animal', order: 'story' }, { track: 'mercado', look: 'summer', design: LIGHT, title: { style: 'hand', anim: 'pop' }, art: 'memories' }),
+  template('pets', 'Mi mascota', 'Siempre en el encuadre', 'personas', { style: 'vlog', format: '9:16', targetDuration: 15, transition: 'slide', subject: 'animal', order: 'story' }, { track: 'mercado', look: 'summer', design: LIGHT, title: { style: 'hand', anim: 'pop' }, art: 'pets' }),
   template('highlights', 'Mejores jugadas', 'Cámara lenta en el momento', 'accion', { style: 'sport', format: '9:16', targetDuration: 30, transition: 'whip', beat: 'beat', ramps: true }, { track: 'asfalto', look: 'blockbuster', effects: { shake: 0.3 }, design: FULL, title: { style: 'poster', anim: 'pop' } }),
   template('drift', 'Pura adrenalina', 'Muy rápido, con zoom', 'accion', { style: 'sport', format: '9:16', targetDuration: 15, priority: 'action', transition: 'zoom', transitions: 'strong', steady: false, pace: 1.2 }, { track: 'deriva', look: 'neon', effects: { prism: 0.4, shake: 0.5 }, design: FULL }),
   template('road', 'Sobre ruedas', 'Coches, motos y bicis', 'accion', { style: 'cinematic', format: '16:9', targetDuration: 30, subject: 'vehicle', transition: 'whip' }, { track: 'medianoche', look: 'night', effects: { frame: 'bars' }, design: FULL }),

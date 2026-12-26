@@ -2,7 +2,7 @@ import type { Scene } from '@/core/scene';
 import type { CaptionLine } from '@/core/captions';
 import type { CaptionSettings, OverlayItem, ShapeId, TextAnim } from '@/core/types';
 import { CAPTION, FACES, SPOKEN, LAYER_SCALE, type Face } from '@/ui/faces';
-import { font, titleFont } from '@/ui/theme';
+import { titleFont } from '@/ui/theme';
 import { loadTitleFonts } from '@/ui/titleFonts';
 
 import type { Montage } from '../types';
@@ -12,7 +12,7 @@ import { makeCanvas, photoBitmap } from './source';
 /** Las letras tienen que estar cargadas antes de dibujar en un lienzo; si no, sale otra tipografía. */
 export async function loadOverlayFonts(): Promise<void> {
   await loadTitleFonts();
-  const families = [...Object.values(font), ...Object.values(titleFont)];
+  const families = Object.values(titleFont);
   await Promise.all(families.map((f) => document.fonts.load(`20px "${f}"`))).catch(() => {});
 }
 

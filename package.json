@@ -1,10 +1,11 @@
 {
   "name": "autocut-ai",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "main": "expo-router/entry",
   "dependencies": {
     "@expo-google-fonts/anton": "^0.4.2",
     "@expo-google-fonts/caveat": "^0.4.2",
+    "@expo-google-fonts/figtree": "^0.4.1",
     "@expo-google-fonts/geist": "^0.4.2",
     "@expo-google-fonts/instrument-serif": "^0.4.1",
     "@expo-google-fonts/space-mono": "^0.4.2",

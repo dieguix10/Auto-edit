@@ -121,9 +121,9 @@ src/
 modules/
   autocut-engine/ Motor de iOS en Swift
 tests/            Pruebas de reglas y flujos
-public/           Música, ilustraciones, modelo de reconocimiento e iconos
+public/           Música, fotos (autores en docs/FOTOS.md), modelo de reconocimiento e iconos
 scripts/          Versión web instalable y versión de archivos sueltos
-tools/            Generadores de la música y de las ilustraciones
+tools/            Generadores de la música y de las LUT
 .github/          Publicación automática en GitHub Pages
 ```
 

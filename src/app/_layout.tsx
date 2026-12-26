@@ -1,6 +1,6 @@
-import { Geist_400Regular } from '@expo-google-fonts/geist/400Regular';
-import { Geist_500Medium } from '@expo-google-fonts/geist/500Medium';
-import { Geist_600SemiBold } from '@expo-google-fonts/geist/600SemiBold';
+import { Figtree_400Regular } from '@expo-google-fonts/figtree/400Regular';
+import { Figtree_500Medium } from '@expo-google-fonts/figtree/500Medium';
+import { Figtree_600SemiBold } from '@expo-google-fonts/figtree/600SemiBold';
 import { useFonts } from 'expo-font';
 import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -22,9 +22,9 @@ const theme = { ...DarkTheme, colors: { ...DarkTheme.colors, background: color.b
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
-    [font.regular]: Geist_400Regular,
-    [font.medium]: Geist_500Medium,
-    [font.semibold]: Geist_600SemiBold,
+    [font.regular]: Figtree_400Regular,
+    [font.medium]: Figtree_500Medium,
+    [font.semibold]: Figtree_600SemiBold,
   });
   const ready = useProjects((s) => s.ready);
   const visible = ready && (fontsLoaded || fontError != null);

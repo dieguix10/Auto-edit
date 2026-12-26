@@ -13,16 +13,16 @@ interface Size {
   active: boolean;
 }
 
-/** Ilustración de un estilo, con un acercamiento muy lento. */
+/** Foto de un estilo, con un acercamiento muy lento. */
 export function Poster({ id, width, height, active }: Size & { id: StyleId }) {
   const still = useReducedMotion();
   return (
     <Animated.View
       style={[
-        { width, height, transformOrigin: '50% 35%' },
+        { width, height, },
         active &&
           !still && {
-            animationName: { from: { transform: [{ scale: 1 }] }, to: { transform: [{ scale: 1.09 }] } },
+            animationName: { from: { transform: [{ scale: 1 }] }, to: { transform: [{ scale: 1.06 }] } },
             animationDuration: '14s',
             animationIterationCount: 'infinite',
             animationDirection: 'alternate',
@@ -30,7 +30,7 @@ export function Poster({ id, width, height, active }: Size & { id: StyleId }) {
           },
       ]}
     >
-      <Image source={art(id)} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top" transition={200} />
+      <Image source={art(id)} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} />
     </Animated.View>
   );
 }
@@ -59,10 +59,10 @@ export function Wipe({ id, width, height, active }: Size & { id: LookArt }) {
   const size = { width, height };
   return (
     <View style={[size, { overflow: 'hidden' }]}>
-      <Image source={after} style={[StyleSheet.absoluteFill, size]} contentFit="cover" contentPosition="top" transition={200} />
+      <Image source={after} style={[StyleSheet.absoluteFill, size]} contentFit="cover" transition={200} />
       <Animated.View style={[StyleSheet.absoluteFill, size, { overflow: 'hidden' }, slide(1)]}>
         <Animated.View style={[size, slide(-1)]}>
-          <Image source={before} style={size} contentFit="cover" contentPosition="top" transition={200} />
+          <Image source={before} style={size} contentFit="cover" transition={200} />
         </Animated.View>
         <View style={styles.cut} />
       </Animated.View>
@@ -71,5 +71,5 @@ export function Wipe({ id, width, height, active }: Size & { id: LookArt }) {
 }
 
 const styles = StyleSheet.create({
-  cut: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 2, backgroundColor: color.text },
+  cut: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 1.5, backgroundColor: color.text },
 });

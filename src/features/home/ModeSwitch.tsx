@@ -1,4 +1,4 @@
-import { StyleSheet, View, type ViewStyle } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion, withTiming } from 'react-native-reanimated';
 
 import type { Preferences } from '@/data/preferences';
@@ -11,7 +11,7 @@ const MODES: { id: Preferences['home']; label: string }[] = [
   { id: 'video', label: 'Vídeo' },
   { id: 'photos', label: 'Fotos' },
 ];
-const WIDTH = 68;
+const WIDTH = 66;
 
 /** Vídeo o fotos, como en la cámara: decide todo lo que enseña la portada. */
 export function ModeSwitch({ value, onChange }: { value: Preferences['home']; onChange: (mode: Preferences['home']) => void }) {
@@ -34,7 +34,7 @@ export function ModeSwitch({ value, onChange }: { value: Preferences['home']; on
           }}
           style={styles.item}
         >
-          <Text variant="label" tone={m.id === value ? 'onLight' : 'text'}>
+          <Text variant="label" tone={m.id === value ? 'text' : 'faint'}>
             {m.label}
           </Text>
         </Tap>
@@ -44,7 +44,7 @@ export function ModeSwitch({ value, onChange }: { value: Preferences['home']; on
 }
 
 const styles = StyleSheet.create({
-  track: { flexDirection: 'row', padding: 3, borderRadius: radius.full, backgroundColor: 'rgba(20,20,22,0.55)', backdropFilter: 'blur(18px)', WebkitBackdropFilter: 'blur(18px)' } as ViewStyle,
-  knob: { position: 'absolute', left: 3, top: 3, width: WIDTH, height: 32, borderRadius: 16, backgroundColor: color.text },
+  track: { flexDirection: 'row', padding: 3, borderRadius: radius.full, backgroundColor: color.surface },
+  knob: { position: 'absolute', left: 3, top: 3, width: WIDTH, height: 32, borderRadius: 16, backgroundColor: '#2A2A2E' },
   item: { width: WIDTH, height: 32, alignItems: 'center', justifyContent: 'center' },
 });

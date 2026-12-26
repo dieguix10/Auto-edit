@@ -19,13 +19,16 @@ export const space = { xs: 4, s: 8, m: 12, l: 16, gutter: 20, xl: 28, xxl: 44 } 
 export const radius = { s: 8, m: 14, l: 20, full: 999 } as const;
 
 export const font = {
+  regular: 'Figtree-Regular',
+  medium: 'Figtree-Medium',
+  semibold: 'Figtree-SemiBold',
+} as const;
+
+/** Tipografías para escribir sobre el vídeo. La interfaz no las usa: cambiar la de la app no cambia los montajes. */
+export const titleFont = {
   regular: 'Geist-Regular',
   medium: 'Geist-Medium',
   semibold: 'Geist-SemiBold',
-} as const;
-
-/** Tipografías para escribir sobre el vídeo. La interfaz no las usa. */
-export const titleFont = {
   serif: 'InstrumentSerif-Regular',
   poster: 'Anton-Regular',
   hand: 'Caveat-Bold',

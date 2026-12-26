@@ -1,10 +1,10 @@
 import type { ImageSource } from 'expo-image';
 
-import type { StyleId } from '@/core/types';
+import type { ArtId } from '@/core/types';
 import { assetUrl } from '@/engine/web/assets';
 
-/** Ilustraciones propias de cada tipo de vídeo, generadas por tools/render_art.py. */
-export const art = (style: StyleId): ImageSource | number => ({ uri: assetUrl(`art-${style}.jpg`) });
+/** Foto de cada tipo de vídeo. Los autores están en docs/FOTOS.md. */
+export const art = (id: ArtId): ImageSource | number => ({ uri: assetUrl(`art-${id}.jpg`) });
 
 export type LookArt = 'auto' | 'portra' | 'gold' | 'velvia' | 'ektar' | 'noir';
 
