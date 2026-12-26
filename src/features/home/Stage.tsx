@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/ui/Button';
 import { tick } from '@/ui/haptics';
+import { Sweep } from '@/ui/Sweep';
 import { Tap } from '@/ui/Tap';
 import { Text } from '@/ui/Text';
 import { color, font, MAX_WIDTH, space, TAB_BAR } from '@/ui/theme';
@@ -18,7 +19,7 @@ export interface StagePage {
 }
 
 /** Lo que ocupan los nombres, la frase y el botón, más el asomo de lo que hay debajo. */
-const BELOW = 214;
+const BELOW = 244;
 
 /**
  * La portada: una foto, los nombres en una línea, una frase y un botón. Nada va encima de nada.
@@ -30,7 +31,7 @@ export function Stage<P extends StagePage>({ pages, action, busy, picture, onGo 
   const width = Math.min(window.width, MAX_WIDTH);
   const photo = width - space.gutter * 2;
   // El botón tiene que verse sin bajar, sea cual sea el móvil.
-  const height = Math.round(Math.min(photo * 1.25, Math.max(240, window.height - insets.top - HEADER - BELOW - TAB_BAR)));
+  const height = Math.round(Math.min(photo, Math.max(220, window.height - insets.top - HEADER - BELOW - TAB_BAR)));
   const [index, setIndex] = useState(0);
   const stage = useRef<ScrollViewInstance>(null);
   const names = useRef<ScrollViewInstance>(null);
@@ -78,6 +79,7 @@ export function Stage<P extends StagePage>({ pages, action, busy, picture, onGo 
         {pages.map((p, i) => (
           <View key={p.id} style={{ width, height, paddingHorizontal: space.gutter }}>
             <Pressable tabIndex={-1} disabled={!!busy} onPress={() => onGo(p)} style={styles.photo}>
+              <Sweep />
               {Math.abs(i - index) <= 1 ? picture(p, { width: photo, height, active: i === index }) : null}
             </Pressable>
           </View>
@@ -115,7 +117,7 @@ export function Stage<P extends StagePage>({ pages, action, busy, picture, onGo 
       </Animated.View>
 
       <View style={{ paddingHorizontal: space.gutter }}>
-        <Button label={busy ?? action} disabled={!!busy} onPress={() => onGo(page)} />
+        <Button label={busy ?? action} busy={!!busy} onPress={() => onGo(page)} />
       </View>
     </View>
   );

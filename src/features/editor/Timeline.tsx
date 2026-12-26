@@ -311,7 +311,7 @@ const Film = memo(function Film({ clip, item, scale, from, to }: { clip: Clip; i
 
 /** Aparte para que recortar mueva la película entera sin volver a pintar cada fotograma. */
 const Frame = memo(function Frame({ item, time, left, width }: { item: MediaItem | undefined; time: number; left: number; width: number }) {
-  return <MediaThumb media={item} time={time} style={[styles.tile, { left, width: width + 0.5 }]} />;
+  return <MediaThumb quiet media={item} time={time} style={[styles.tile, { left, width: width + 0.5 }]} />;
 });
 
 const Ruler = memo(function Ruler({ scale, from, to }: { scale: number; from: number; to: number }) {

@@ -105,7 +105,7 @@ export function SaveSheet({ docs, lab, onClose }: { docs: PhotoDoc[]; lab?: Phot
       <View style={styles.state}>
         {error ? <Notice kind="error">{error}</Notice> : saved ? <Notice>{saved}</Notice> : !made ? <Progress value={progress} label="Revelando" /> : null}
       </View>
-      <Button label={made ? saveLabel : error ? 'No se puede guardar' : 'Revelando…'} icon={made ? 'download' : undefined} disabled={!made} onPress={() => void save()} />
+      <Button label={made ? saveLabel : error ? 'No se puede guardar' : 'Revelando…'} icon={made ? 'download' : undefined} busy={!made && !error} disabled={!made} onPress={() => void save()} />
       <Button label="Cerrar" kind="plain" onPress={onClose} />
     </Sheet>
   );

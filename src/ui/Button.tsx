@@ -1,6 +1,7 @@
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Icon, type IconName } from './Icon';
+import { Loader } from './Loader';
 import { Tap } from './Tap';
 import { Text } from './Text';
 import { color, radius } from './theme';
@@ -11,12 +12,15 @@ interface ButtonProps {
   kind?: 'primary' | 'secondary' | 'plain' | 'danger';
   icon?: IconName;
   disabled?: boolean;
+  /** Trabajando: no se puede pulsar y lo enseña. */
+  busy?: boolean;
   style?: StyleProp<ViewStyle>;
 }
 
-export function Button({ label, onPress, kind = 'primary', icon, disabled, style }: ButtonProps) {
+export function Button({ label, onPress, kind = 'primary', icon, disabled: off, busy, style }: ButtonProps) {
+  const disabled = off || busy;
   const onLight = kind === 'primary' && !disabled;
-  const tone = disabled ? 'faint' : onLight ? 'onLight' : kind === 'danger' ? 'danger' : 'text';
+  const tone = busy ? 'dim' : disabled ? 'faint' : onLight ? 'onLight' : kind === 'danger' ? 'danger' : 'text';
   return (
     <Tap
       onPress={onPress}
@@ -28,7 +32,7 @@ export function Button({ label, onPress, kind = 'primary', icon, disabled, style
         style,
       ]}
     >
-      {icon ? <Icon name={icon} size={18} tint={color[tone]} /> : null}
+      {busy ? <Loader size={18} label={label} /> : icon ? <Icon name={icon} size={18} tint={color[tone]} /> : null}
       <Text variant="label" tone={tone} style={styles.label} numberOfLines={1}>
         {label}
       </Text>

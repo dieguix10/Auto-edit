@@ -43,7 +43,7 @@ export function Reorder({ lift, clips, media, width }: { lift: Lift; clips: Clip
               { transform: [{ translateX: x + (CELL - SIZE) / 2 }, { scale: held ? 1.12 : 1 }] },
             ]}
           >
-            <MediaThumb media={media.find((m) => m.id === clip.mediaId)} time={clip.start} style={StyleSheet.absoluteFill} />
+            <MediaThumb quiet media={media.find((m) => m.id === clip.mediaId)} time={clip.start} style={StyleSheet.absoluteFill} />
           </Animated.View>
         );
       })}

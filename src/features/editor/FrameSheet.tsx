@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { aspectOf, outputSize } from '@/core/output';
 import type { Project } from '@/core/types';
@@ -12,8 +12,10 @@ import { errorMessage } from '@/engine/types';
 import { composeMontage } from '@/pipeline/compose';
 import { Button } from '@/ui/Button';
 import { success } from '@/ui/haptics';
+import { Loader } from '@/ui/Loader';
 import { Notice } from '@/ui/Notice';
 import { Sheet } from '@/ui/Sheet';
+import { Sweep } from '@/ui/Sweep';
 import { Text } from '@/ui/Text';
 import { color, radius, space } from '@/ui/theme';
 
@@ -68,7 +70,7 @@ function Frame({ project, time, onClose }: { project: Project; time: number; onC
   return (
     <>
       <Text variant="title">Guardar este fotograma</Text>
-      <View style={[styles.frame, { height, width: height * aspect }]}>{uri ? <Image source={{ uri }} style={StyleSheet.absoluteFill} contentFit="cover" transition={160} /> : error ? null : <ActivityIndicator color={color.dim} />}</View>
+      <View style={[styles.frame, { height, width: height * aspect }]}>{uri ? <Image source={{ uri }} style={StyleSheet.absoluteFill} contentFit="cover" transition={160} /> : error ? null : <><Sweep times="infinite" /><Loader size={32} label="Preparando el fotograma" /></>}</View>
       {error ? <Notice kind="error">{error}</Notice> : null}
       <Button label="Guardar foto" icon="download" disabled={!uri} onPress={save} />
       <Button label="Cancelar" kind="plain" onPress={onClose} />

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { clock } from '@/core/format';
 import { chooseTrack, placeDrop, TRACKS } from '@/core/music';
@@ -12,6 +12,7 @@ import { engine } from '@/engine/engine';
 import { errorMessage } from '@/engine/types';
 import { Button, IconButton } from '@/ui/Button';
 import { tick } from '@/ui/haptics';
+import { Loader } from '@/ui/Loader';
 import { Notice } from '@/ui/Notice';
 import { Segmented } from '@/ui/Segmented';
 import { Slider } from '@/ui/Slider';
@@ -97,7 +98,7 @@ export function MusicPanel({ settings, set, drag, begin, rules, onListen }: Pane
       </View>
       {loading ? (
         <View style={styles.loading}>
-          <ActivityIndicator color={color.dim} />
+          <Loader label="Buscando el ritmo" />
           <Text variant="small" tone="dim">
             Buscando el ritmo de la canción
           </Text>

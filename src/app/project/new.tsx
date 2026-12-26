@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 
 import { LOOKS } from '@/core/color';
 import { clock, dayMonth, plural } from '@/core/format';
@@ -26,10 +26,12 @@ import { errorMessage } from '@/engine/types';
 import { Button } from '@/ui/Button';
 import { FormatPicker } from '@/ui/FormatPicker';
 import { Icon } from '@/ui/Icon';
+import { Loader } from '@/ui/Loader';
 import { Notice } from '@/ui/Notice';
 import { Screen } from '@/ui/Screen';
 import { Section } from '@/ui/Section';
 import { Segmented } from '@/ui/Segmented';
+import { Sweep } from '@/ui/Sweep';
 import { Tap } from '@/ui/Tap';
 import { Text } from '@/ui/Text';
 import { color, font, MAX_WIDTH, radius, space } from '@/ui/theme';
@@ -182,7 +184,8 @@ export default function NewProject() {
             ))}
             {importing ? (
               <View style={[styles.add, { width: cell, height: cell }]}>
-                <ActivityIndicator color={color.dim} />
+                <Sweep times="infinite" />
+                <Loader size={26} label="Añadiendo archivos" />
                 <Text variant="small" tone="faint">
                   {importing.done} de {importing.total}
                 </Text>
@@ -213,7 +216,7 @@ export default function NewProject() {
         )}
         {inLog ? <Notice title="Grabado en Apple Log">Se le pondrá la LUT «Natural» para que no se vea gris. En Color hay veinte más.</Notice> : null}
         {handover === 'waiting' ? (
-          <Notice title="Esperando a que el iPhone entregue el vídeo">
+          <Notice busy title="Esperando a que el iPhone entregue el vídeo">
             Los que grabas con la cámara los prepara antes de dárselos a AutoCut. Si es largo o en 4K puede tardar un minuto o más: no cambies de app.
           </Notice>
         ) : handover === 'missed' ? (

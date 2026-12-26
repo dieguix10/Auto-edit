@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -23,6 +23,7 @@ import { Backdrop } from '@/ui/Backdrop';
 import { Button, IconButton } from '@/ui/Button';
 import { success } from '@/ui/haptics';
 import { Icon } from '@/ui/Icon';
+import { Loader } from '@/ui/Loader';
 import { MediaThumb } from '@/ui/MediaThumb';
 import { NotFound } from '@/ui/NotFound';
 import { Notice } from '@/ui/Notice';
@@ -30,6 +31,7 @@ import { Progress } from '@/ui/Progress';
 import { Section } from '@/ui/Section';
 import { SignalStrip } from '@/ui/SignalStrip';
 import { Inset } from '@/ui/Strip';
+import { Sweep } from '@/ui/Sweep';
 import { Text } from '@/ui/Text';
 import { color, MAX_WIDTH, radius, space } from '@/ui/theme';
 import { useStayAwake } from '@/ui/useStayAwake';
@@ -109,7 +111,11 @@ function Run({ project }: { project: Project }) {
             <Result project={project} width={width} onAnother={another} />
           ) : (
             <>
-              <MediaThumb media={current} time={current ? current.duration / 2 : 0} style={{ width, height: width * 0.6, borderRadius: radius.l, opacity: error ? 0.4 : 1 }} />
+              <View style={[styles.watching, { width, height: width * 0.6, opacity: error ? 0.4 : 1 }]}>
+                <MediaThumb quiet media={current} time={current ? current.duration / 2 : 0} style={StyleSheet.absoluteFill} />
+                {error ? null : <Sweep scan />}
+                <StageLine stages={stages} />
+              </View>
               <Text variant="display">{error ? 'No se ha podido montar' : 'Montando'}</Text>
             </>
           )}
@@ -148,6 +154,20 @@ function Run({ project }: { project: Project }) {
   );
 }
 
+/** El montaje como línea de tiempo: un tramo por etapa, que se llena con lo que lleva hecho. */
+function StageLine({ stages }: { stages: Stage[] }) {
+  return (
+    <View style={styles.line}>
+      {stages.map((s) => (
+        // Mirar los vídeos es casi todo el trabajo: su tramo es el más largo.
+        <View key={s.id} style={{ flex: s.id === 'analyze' || s.id === 'listen' ? 4 : 1 }}>
+          <Progress value={s.status === 'done' || s.status === 'skipped' ? 1 : s.status === 'running' ? s.progress : 0} label={s.title} over idle={s.status !== 'running'} />
+        </View>
+      ))}
+    </View>
+  );
+}
+
 function StageRow({ stage }: { stage: Stage }) {
   const waiting = stage.status === 'waiting';
   return (
@@ -158,7 +178,7 @@ function StageRow({ stage }: { stage: Stage }) {
         ) : stage.status === 'skipped' ? (
           <Icon name="minus" size={18} tint={color.faint} />
         ) : stage.status === 'running' ? (
-          <ActivityIndicator size="small" color={color.text} />
+          <Loader size={18} label={stage.title} />
         ) : (
           <View style={styles.dot} />
         )}
@@ -171,11 +191,6 @@ function StageRow({ stage }: { stage: Stage }) {
           <Text variant="small" tone="dim" numberOfLines={3}>
             {stage.detail}
           </Text>
-        ) : null}
-        {stage.status === 'running' ? (
-          <View style={{ marginTop: 6 }}>
-            <Progress value={stage.progress} label={stage.title} />
-          </View>
         ) : null}
       </View>
     </View>
@@ -254,6 +269,8 @@ function Selection({ project, width }: { project: Project; width: number }) {
 }
 
 const styles = StyleSheet.create({
+  watching: { borderRadius: radius.l, overflow: 'hidden', backgroundColor: color.raised },
+  line: { position: 'absolute', left: space.l, right: space.l, bottom: space.l, flexDirection: 'row', gap: 4 },
   root: { flex: 1, backgroundColor: color.bg, width: '100%', maxWidth: MAX_WIDTH, alignSelf: 'center' },
   header: { height: 52, paddingHorizontal: space.s, justifyContent: 'center' },
   content: { paddingHorizontal: space.gutter, paddingBottom: space.xl, gap: space.xl },

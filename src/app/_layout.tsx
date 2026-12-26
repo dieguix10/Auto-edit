@@ -14,6 +14,7 @@ import { usePresets } from '@/data/presets';
 import { useProjects } from '@/data/projects';
 import { flushWrites } from '@/data/storage';
 import { useTaste } from '@/data/taste';
+import { hideSplash } from '@/ui/splash';
 import { color, font } from '@/ui/theme';
 
 void SplashScreen.preventAutoHideAsync();
@@ -41,7 +42,7 @@ export default function RootLayout() {
   }, []);
 
   useEffect(() => {
-    if (visible) void SplashScreen.hideAsync();
+    if (visible) void hideSplash();
   }, [visible]);
 
   if (!visible) return null;

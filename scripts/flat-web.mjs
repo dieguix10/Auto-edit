@@ -1,10 +1,13 @@
 // Genera en dist-flat/ una web de archivos sueltos, sin carpetas. Desde el móvil no se pueden subir
 // carpetas a GitHub, y esta versión funciona en cualquier dirección sin volver a compilarla.
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { cp, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+import { splash, splashStyle } from './splash.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const out = path.join(root, 'dist-flat');
@@ -42,6 +45,9 @@ code = code
 const left = code.indexOf(MARK);
 if (left >= 0) throw new Error(`Queda una dirección sin sustituir: ${code.slice(left - 80, left + 40)}`);
 
+/** Cambia con el código: así una página nueva nunca arranca con el código antiguo que el móvil tenía guardado. */
+const version = createHash('sha256').update(code).digest('hex').slice(0, 10);
+
 const page = (body) => `<!DOCTYPE html>
 <html lang="es">
 <head>
@@ -59,11 +65,10 @@ const index = page(`<meta name="viewport" content="width=device-width, initial-s
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="AutoCut">
 <style>
-html, body { height: 100%; margin: 0; background: #000; color: #a0a0a8 }
+html, body { height: 100%; margin: 0; background: #000 }
 body { overflow: hidden }
 #root { display: flex; height: 100%; flex: 1 }
-#boot { margin: auto; font: 15px/1.5 system-ui, sans-serif }
-</style>
+${splashStyle}</style>
 <script>
 {
   const here = new URL('.', location.href);
@@ -77,10 +82,11 @@ body { overflow: hidden }
 </script>
 </head>
 <body>
-<div id="root"><p id="boot">Cargando AutoCut…</p></div>
+<div id="root"></div>
+${splash}
 <noscript>AutoCut necesita JavaScript.</noscript>
 <script>
-document.body.append(Object.assign(document.createElement('script'), { src: window.__ASSETS__ + 'app.js' }));
+document.body.append(Object.assign(document.createElement('script'), { src: window.__ASSETS__ + 'app.js?${version}', onerror: window.__LOST__ }));
 </script>
 </body>
 </html>

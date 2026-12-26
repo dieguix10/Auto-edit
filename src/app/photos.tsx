@@ -72,7 +72,7 @@ export default function Photos() {
             <Button label="Guardar" style={styles.third} disabled={some.length === 0} onPress={() => setSaving(some)} />
           </View>
         ) : (
-          <Button label={busy ? `Abriendo ${Math.min(busy.done + 1, busy.total)} de ${busy.total}…` : 'Añadir fotos'} icon={busy ? undefined : 'plus'} disabled={!!busy || !photoStudio.available} onPress={() => void open()} />
+          <Button label={busy ? `Abriendo ${Math.min(busy.done + 1, busy.total)} de ${busy.total}…` : 'Añadir fotos'} icon="plus" busy={!!busy} disabled={!photoStudio.available} onPress={() => void open()} />
         )
       }
     >

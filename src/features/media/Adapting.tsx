@@ -1,6 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 
 import { Button } from '@/ui/Button';
+import { Progress } from '@/ui/Progress';
 import { Text } from '@/ui/Text';
 import { color, radius, space } from '@/ui/theme';
 import { useStayAwake } from '@/ui/useStayAwake';
@@ -21,9 +22,7 @@ export function Adapting({ name, fraction, skip }: Adaptation) {
           {percent} %
         </Text>
       </View>
-      <View style={styles.track} accessibilityRole="progressbar" accessibilityLabel="Conversión" accessibilityValue={{ min: 0, max: 100, now: percent }}>
-        <View style={[styles.fill, { width: `${percent}%` }]} />
-      </View>
+      <Progress value={fraction} label="Conversión" />
       <Text variant="small" tone="faint">
         Este navegador no lo lee tal cual. Se convierte aquí, sin subirlo a ningún sitio. Tarda lo que dura el vídeo o algo más, para no perder ningún fotograma: no cambies de app.
       </Text>
@@ -35,6 +34,4 @@ export function Adapting({ name, fraction, skip }: Adaptation) {
 const styles = StyleSheet.create({
   box: { borderRadius: radius.m, backgroundColor: color.surface, padding: space.l, gap: space.m },
   head: { flexDirection: 'row', alignItems: 'center', gap: space.m },
-  track: { height: 4, borderRadius: 2, backgroundColor: color.raised, overflow: 'hidden' },
-  fill: { height: 4, borderRadius: 2, backgroundColor: color.text },
 });

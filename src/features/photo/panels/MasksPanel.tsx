@@ -6,6 +6,7 @@ import { Button, IconButton } from '@/ui/Button';
 import { Field } from '@/ui/Field';
 import { tick } from '@/ui/haptics';
 import { Icon, type IconName } from '@/ui/Icon';
+import { Loader } from '@/ui/Loader';
 import { Notice } from '@/ui/Notice';
 import { Segmented } from '@/ui/Segmented';
 import { signed, Slider } from '@/ui/Slider';
@@ -55,9 +56,12 @@ export function MasksPanel({ actions, tool, picking, onPick }: { actions: EditAc
   return (
     <>
       {tool.busy ? (
-        <Text variant="small" tone="dim">
-          Buscando en la foto… La primera vez tarda más, porque se descarga el modelo.
-        </Text>
+        <View style={styles.row}>
+          <Loader label="Buscando en la foto" />
+          <Text variant="small" tone="dim" style={{ flex: 1 }}>
+            Buscando en la foto… La primera vez tarda más, porque se descarga el modelo.
+          </Text>
+        </View>
       ) : picking ? (
         <View style={styles.row}>
           <Text variant="small" tone="dim" style={{ flex: 1 }}>

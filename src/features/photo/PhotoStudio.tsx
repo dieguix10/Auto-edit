@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -16,6 +16,7 @@ import { Button, IconButton } from '@/ui/Button';
 import { ConfirmSheet } from '@/ui/ConfirmSheet';
 import { tick } from '@/ui/haptics';
 import { Icon } from '@/ui/Icon';
+import { Loader } from '@/ui/Loader';
 import { Notice } from '@/ui/Notice';
 import { goBack } from '@/ui/Screen';
 import { Sheet } from '@/ui/Sheet';
@@ -205,7 +206,7 @@ export function PhotoStudio({ doc, uri, first }: { doc: PhotoDoc; uri: string; /
         />
         {!lab ? (
           <View style={styles.wait}>
-            {error ? <Notice kind="error" title="No se ha podido abrir">{error}</Notice> : <ActivityIndicator color={color.dim} accessibilityLabel="Abriendo la foto" />}
+            {error ? <Notice kind="error" title="No se ha podido abrir">{error}</Notice> : <Loader size={44} label="Abriendo la foto" />}
           </View>
         ) : null}
         {lab && error ? (

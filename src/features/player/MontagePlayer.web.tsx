@@ -5,6 +5,7 @@ import { aspectOf } from '@/core/output';
 import { sources } from '@/data/sources';
 import { Preview } from '@/engine/web/preview';
 import { composeMontage } from '@/pipeline/compose';
+import { Sweep } from '@/ui/Sweep';
 import { color, radius } from '@/ui/theme';
 
 import type { PlayerHandle, PlayerProps } from './types';
@@ -66,6 +67,7 @@ export const MontagePlayer = forwardRef<PlayerHandle, PlayerProps>(function Mont
 
   return (
     <View style={[styles.frame, { width, height }]} accessibilityLabel="Vista previa del montaje">
+      <Sweep />
       <div ref={host} style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }} />
     </View>
   );

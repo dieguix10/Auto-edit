@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import Animated, { Easing, FadeIn, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { suggestedFps } from '@/core/cadence';
 import { bytes, clock, plural } from '@/core/format';
@@ -126,12 +127,11 @@ export default function Export() {
     >
       <View style={styles.stage}>
         {engine.canCompose ? (
-          <View style={{ opacity: working ? 0.45 : 1 }}>
-            <MontagePlayer clips={timeline} media={project.media} settings={project.settings} maxWidth={frame.width} maxHeight={frame.height} />
-          </View>
+          <MontagePlayer clips={timeline} media={project.media} settings={project.settings} maxWidth={frame.width} maxHeight={frame.height} />
         ) : (
-          <MediaThumb media={cover.media} time={cover.time} style={[frame, { borderRadius: radius.m, opacity: working ? 0.45 : 1 }]} />
+          <MediaThumb media={cover.media} time={cover.time} style={[frame, { borderRadius: radius.m }]} />
         )}
+        {working ? <Playhead value={progress} width={frame.width} height={frame.height} /> : null}
       </View>
 
       {working ? (
@@ -197,6 +197,20 @@ export default function Export() {
   );
 }
 
+/** Un cabezal que recorre la imagen al ritmo de la exportación: a su izquierda, lo que ya está en el archivo. */
+function Playhead({ value, width, height }: { value: number; width: number; height: number }) {
+  const at = useSharedValue(0);
+  useEffect(() => {
+    at.value = withTiming(value * width, { duration: 400, easing: Easing.linear });
+  }, [at, value, width]);
+  const pending = useAnimatedStyle(() => ({ transform: [{ translateX: at.value }] }));
+  return (
+    <Animated.View entering={FadeIn.duration(300)} style={[styles.film, { width, height }]} pointerEvents="none">
+      <Animated.View style={[styles.pending, pending]} />
+    </Animated.View>
+  );
+}
+
 function Working({ value }: { value: number }) {
   useStayAwake('exportacion');
   return (
@@ -217,5 +231,7 @@ function Working({ value }: { value: number }) {
 
 const styles = StyleSheet.create({
   stage: { alignItems: 'center' },
+  film: { position: 'absolute', top: 0, borderRadius: radius.s, overflow: 'hidden' },
+  pending: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.66)', borderLeftWidth: 2, borderLeftColor: '#FFFFFF' },
   working: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
 });
