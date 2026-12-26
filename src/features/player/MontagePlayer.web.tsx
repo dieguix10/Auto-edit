@@ -5,6 +5,7 @@ import { aspectOf } from '@/core/output';
 import { sources } from '@/data/sources';
 import { Preview } from '@/engine/web/preview';
 import { composeMontage } from '@/pipeline/compose';
+import { landed } from '@/ui/nav.web';
 import { Sweep } from '@/ui/Sweep';
 import { color, radius } from '@/ui/theme';
 
@@ -43,15 +44,21 @@ export const MontagePlayer = forwardRef<PlayerHandle, PlayerProps>(function Mont
   }, []);
 
   useEffect(() => {
+    if (width <= 0) return;
+    let alive = true;
     // Más de dos puntos por píxel no se aprecia y cuesta batería.
     const scale = Math.min(2, window.devicePixelRatio || 1);
     const even = (n: number) => Math.max(2, Math.round((n * scale) / 2) * 2);
-    if (width > 0) preview.current?.resize(even(width), even(height));
+    // Preparar los gráficos ocupa el móvil un momento: primero, que termine de entrar la pantalla.
+    void landed().then(() => alive && preview.current?.resize(even(width), even(height)));
+    return () => {
+      alive = false;
+    };
   }, [width, height]);
 
   useEffect(() => {
     let alive = true;
-    void composeMontage(clips, media, settings, sources).then((montage) => {
+    void Promise.all([composeMontage(clips, media, settings, sources), landed()]).then(([montage]) => {
       if (alive) preview.current?.setMontage(montage);
     });
     return () => {
