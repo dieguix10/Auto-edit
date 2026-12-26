@@ -39,9 +39,11 @@ export async function pickMedia(
   want: Wanted,
   existing: MediaItem[],
   { onStart, onStep, onItem, onAdapt }: Listener,
+  /** Una elección que ya está en marcha. */
+  chosen?: ReturnType<typeof openLibrary>,
 ): Promise<ImportReport | null> {
   note(`Elegir ${want}`);
-  const assets = await openLibrary(want);
+  const assets = await (chosen ?? openLibrary(want));
   note(assets ? `Llegan ${assets.length}: ${assets.map((a) => a.file?.type || a.type || 'sin tipo').join(', ')}` : 'No llega ningún archivo');
   if (!assets) return null;
 

@@ -16,6 +16,7 @@ import { useProjects } from '@/data/projects';
 import { engine } from '@/engine/engine';
 import { CopyNotice } from '@/features/media/CopyNotice';
 import { Adapting } from '@/features/media/Adapting';
+import { takeChosen } from '@/features/media/handoff';
 import { MaterialCell } from '@/features/media/MaterialCell';
 import { preparesVideos, type Wanted } from '@/features/media/openLibrary';
 import { pickMedia, type Adaptation } from '@/features/media/pickMedia';
@@ -32,6 +33,7 @@ import { Segmented } from '@/ui/Segmented';
 import { Tap } from '@/ui/Tap';
 import { Text } from '@/ui/Text';
 import { color, font, MAX_WIDTH, radius, space } from '@/ui/theme';
+import { useEvent } from '@/ui/useEvent';
 
 const COLUMNS = 3;
 
@@ -95,7 +97,7 @@ export default function NewProject() {
   }, []);
 
   const usual: Wanted = start?.id === 'photos' ? 'photos' : 'all';
-  const add = async (want: Wanted) => {
+  const add = async (want: Wanted, chosen?: ReturnType<typeof takeChosen>) => {
     setProblems(null);
     const asked = Date.now();
     const slow = preparesVideos && want !== 'photos';
@@ -109,7 +111,7 @@ export default function NewProject() {
         onStep: (done) => setImporting((s) => s && { ...s, done }),
         onItem: (item) => setMedia((list) => [...list, item]),
         onAdapt: setAdapting,
-      });
+      }, chosen ?? undefined);
       // Quien solo se arrepiente cierra enseguida; quien ha elegido un vídeo tarda más.
       if (!report) setHandover(slow && Date.now() - asked > 5000 ? 'missed' : null);
       if (report?.rejected) setProblems({ count: report.rejected, lines: report.problems });
@@ -120,6 +122,13 @@ export default function NewProject() {
       setImporting(null);
     }
   };
+
+  // Quien viene de la portada ya tiene la galería abierta.
+  const collect = useEvent(() => {
+    const chosen = takeChosen();
+    if (chosen) void add(usual, chosen);
+  });
+  useEffect(() => collect(), [collect]);
 
   const removeItem = (item: MediaItem) => {
     setMedia((list) => list.filter((m) => m.id !== item.id));

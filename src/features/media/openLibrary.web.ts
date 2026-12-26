@@ -52,3 +52,6 @@ async function kindOf(file: File): Promise<'video' | 'image' | undefined> {
   const kind = sniff(new Uint8Array(await file.slice(0, 64).arrayBuffer().catch(() => new ArrayBuffer(0))));
   return kind === 'video' ? 'video' : kind ? 'image' : undefined;
 }
+
+/** El navegador solo abre la galería dentro de un toque: se abre ya y la pantalla siguiente recoge lo elegido. */
+export const opensAtOnce = true;

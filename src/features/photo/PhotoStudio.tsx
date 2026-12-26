@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -24,7 +24,9 @@ import { Tap } from '@/ui/Tap';
 import { Text } from '@/ui/Text';
 import { color, MAX_WIDTH, radius, space } from '@/ui/theme';
 import { ToolTabs, type ToolTab } from '@/ui/ToolTabs';
+import { useEvent } from '@/ui/useEvent';
 
+import type { FirstStep } from './first';
 import { DetailPanel, FinishPanel, HealPanel, LightPanel, PhotoColorPanel } from './panels/BasicPanels';
 import { CropPanel } from './panels/CropPanel';
 import { CurvePanel, hill } from './panels/CurvePanel';
@@ -62,14 +64,16 @@ const PICK_HINT: Record<Picking, string> = {
   color: 'Toca un color',
 };
 
-export function PhotoStudio({ doc, uri }: { doc: PhotoDoc; uri: string }) {
+const FIRST_TOOL: Record<FirstStep, Part> = { auto: 'light', blur: 'masks', mono: 'masks', erase: 'patches', crop: 'crop' };
+
+export function PhotoStudio({ doc, uri, first }: { doc: PhotoDoc; uri: string; /** Lo que se tocó en la portada. */ first?: FirstStep }) {
   const insets = useSafeAreaInsets();
   const window = useWindowDimensions();
   const actions = usePhotoEdit(doc.id);
   const { edit, begin, drag, set } = actions;
   const [lab, setLab] = useState<PhotoLab | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [tool, setTool] = useState<Part>('look');
+  const [tool, setTool] = useState<Part>(first ? FIRST_TOOL[first] : 'look');
   const [picking, setPicking] = useState<Picking | null>(null);
   const [plain, setPlain] = useState(false);
   const [info, setInfo] = useState(false);
@@ -84,6 +88,16 @@ export function PhotoStudio({ doc, uri }: { doc: PhotoDoc; uri: string }) {
   const masks = useMaskTool(lab, actions);
   const [guide] = useState(() => !usePreferences.getState().knowsPhoto);
   const [held, setHeld] = useState(false);
+
+  const begun = useRef(false);
+  const beginWith = useEvent(() => {
+    // Al recargar la página la foto ya tiene cambios: no se repite.
+    if (!lab || begun.current || isEdited(edit)) return;
+    begun.current = true;
+    if (first === 'auto') set((e) => ({ ...e, tone: lab.auto(e) }));
+    if (first === 'blur' || first === 'mono') masks.quick(first);
+  });
+  useEffect(() => beginWith(), [lab, beginWith]);
 
   // La miniatura se renueva cuando la mano para: hacerlo en cada paso frenaría el arrastre.
   useEffect(() => {

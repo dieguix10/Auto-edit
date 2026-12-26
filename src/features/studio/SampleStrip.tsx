@@ -5,7 +5,9 @@ import { tick } from '@/ui/haptics';
 import { Strip } from '@/ui/Strip';
 import { Tap } from '@/ui/Tap';
 import { Text } from '@/ui/Text';
-import { color, radius } from '@/ui/theme';
+import { color, radius, space } from '@/ui/theme';
+
+const OPTION = 70;
 
 /** Opciones que se eligen viéndolas aplicadas a un fotograma del proyecto. */
 export function SampleStrip<T extends string>({
@@ -21,8 +23,9 @@ export function SampleStrip<T extends string>({
   samples: Record<string, string> | null;
   onChange: (value: T) => void;
 }) {
+  const chosen = options.findIndex((o) => o.value === value);
   return (
-    <Strip role="radiogroup" label={label}>
+    <Strip key={label} role="radiogroup" label={label} openAt={Math.max(0, chosen - 1) * (OPTION + space.s)}>
       {options.map((o) => {
         const active = o.value === value;
         return (
@@ -49,7 +52,7 @@ export function SampleStrip<T extends string>({
 }
 
 const styles = StyleSheet.create({
-  option: { width: 70, gap: 6, alignItems: 'center' },
+  option: { width: OPTION, gap: 6, alignItems: 'center' },
   frame: { width: 66, height: 84, borderRadius: radius.s + 2, borderWidth: 2, borderColor: 'transparent', backgroundColor: color.raised, padding: 2 },
   image: { flex: 1, borderRadius: radius.s - 2 },
   name: { fontSize: 12, lineHeight: 16 },

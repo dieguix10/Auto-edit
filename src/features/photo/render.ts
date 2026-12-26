@@ -33,3 +33,4 @@ async function withLab<T>(doc: PhotoDoc, work: (lab: PhotoLab) => Promise<T>): P
 
 export const renderPhoto = (doc: PhotoDoc, output: PhotoOutput) => withLab(doc, (lab) => lab.save(doc.edit, saveOptions(output, doc.takenAt)));
 export const renderCover = (doc: PhotoDoc) => withLab(doc, (lab) => lab.cover(doc.edit));
+export const developAuto = (doc: PhotoDoc) => withLab(doc, async (lab) => ({ ...doc.edit, tone: lab.auto(doc.edit) }));

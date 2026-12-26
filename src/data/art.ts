@@ -17,3 +17,16 @@ const ART: Record<StyleId, number> = {
 
 /** Ilustraciones propias de cada tipo de vídeo, generadas por tools/render_art.py. */
 export const art = (style: StyleId): ImageSource | number => ART[style];
+
+export type LookArt = 'auto' | 'portra' | 'gold' | 'velvia' | 'ektar' | 'noir';
+const LOOK_ART: Record<LookArt, [number, number]> = {
+  auto: [require('../../public/look-auto-0.jpg'), require('../../public/look-auto-1.jpg')],
+  portra: [require('../../public/look-portra-0.jpg'), require('../../public/look-portra-1.jpg')],
+  gold: [require('../../public/look-gold-0.jpg'), require('../../public/look-gold-1.jpg')],
+  velvia: [require('../../public/look-velvia-0.jpg'), require('../../public/look-velvia-1.jpg')],
+  ektar: [require('../../public/look-ektar-0.jpg'), require('../../public/look-ektar-1.jpg')],
+  noir: [require('../../public/look-noir-0.jpg'), require('../../public/look-noir-1.jpg')],
+};
+
+/** Antes y después de cada aspecto. El «después» está revelado con el estudio de fotos de la app, no retocado aparte. */
+export const lookArt = (id: LookArt): [ImageSource | number, ImageSource | number] => LOOK_ART[id];

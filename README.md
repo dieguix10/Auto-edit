@@ -38,7 +38,7 @@ Si el navegador no puede leer un vídeo del iPhone, la app lo convierte al impor
 
 ## Fotos
 
-Inicio › **Editar fotos**. Luz, color, curvas, mezcla por colores, etalonaje, nueve películas, selecciones con IA o con el dedo, borrado de objetos pequeños, recorte y perspectiva. Nada es definitivo: se guardan los ajustes, no el resultado, y los originales de tu galería no cambian.
+Inicio › **Fotos**. Luz, color, curvas, mezcla por colores, etalonaje, nueve películas, selecciones con IA o con el dedo, borrado de objetos pequeños, recorte y perspectiva. Nada es definitivo: se guardan los ajustes, no el resultado, y los originales de tu galería no cambian.
 
 - Trabaja con hasta 24 megapíxeles; las fotos más grandes se reducen al abrirlas. No abre RAW ni ProRAW y no conserva el HDR.
 - Lo que guardas lleva la fecha de la foto, pero no el lugar ni los datos de la cámara.

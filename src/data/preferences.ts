@@ -13,10 +13,12 @@ export interface Preferences {
   knowsTimeline: boolean;
   /** Ya ha mantenido pulsada una foto para ver la original. */
   knowsPhoto: boolean;
+  /** Con qué se abre la portada: lo último que se usó. */
+  home: 'video' | 'photos';
 }
 
 const KEY = 'autocut.preferences.v1';
-const defaults: Preferences = { format: '9:16', resolution: '1080p', fps: 30, quality: 'normal', knowsTimeline: false, knowsPhoto: false };
+const defaults: Preferences = { format: '9:16', resolution: '1080p', fps: 30, quality: 'normal', knowsTimeline: false, knowsPhoto: false, home: 'video' };
 
 interface State extends Preferences {
   load: () => Promise<void>;
@@ -29,8 +31,8 @@ export const usePreferences = create<State>((set, get) => ({
   set: (patch) => {
     set(patch);
     writeJsonSoon(KEY, () => {
-      const { format, resolution, fps, quality, knowsTimeline, knowsPhoto } = get();
-      return { format, resolution, fps, quality, knowsTimeline, knowsPhoto };
+      const { format, resolution, fps, quality, knowsTimeline, knowsPhoto, home } = get();
+      return { format, resolution, fps, quality, knowsTimeline, knowsPhoto, home };
     });
   },
 }));

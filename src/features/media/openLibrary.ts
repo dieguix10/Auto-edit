@@ -21,3 +21,6 @@ export async function openLibrary(want: Wanted): Promise<ImagePicker.ImagePicker
 
 /** Solo Safari hace esperar a la página mientras prepara un vídeo; el selector nativo lo enseña él. */
 export const preparesVideos = false;
+
+/** El selector nativo se presenta sobre una pantalla quieta, no en mitad de un cambio. */
+export const opensAtOnce = false;

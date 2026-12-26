@@ -4,13 +4,14 @@ import { useEffect, useState } from 'react';
 import { resolveUri } from '@/data/mediaStore';
 import { usePhotos } from '@/data/photos';
 import { photoStudio } from '@/engine/photo';
+import type { FirstStep } from '@/features/photo/first';
 import { PhotoStudio } from '@/features/photo/PhotoStudio';
 import { NotFound } from '@/ui/NotFound';
 import { Notice } from '@/ui/Notice';
 import { Screen } from '@/ui/Screen';
 
 export default function PhotoScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, first } = useLocalSearchParams<{ id: string; first?: FirstStep }>();
   const doc = usePhotos((s) => s.photos[id]);
   const [uri, setUri] = useState<string | null>(null);
   const [lost, setLost] = useState(false);
@@ -26,5 +27,5 @@ export default function PhotoScreen() {
       </Screen>
     );
   }
-  return uri ? <PhotoStudio key={doc.id} doc={doc} uri={uri} /> : null;
+  return uri ? <PhotoStudio key={doc.id} doc={doc} uri={uri} first={first} /> : null;
 }
