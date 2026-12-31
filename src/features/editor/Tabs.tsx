@@ -1,6 +1,6 @@
 import { memo } from 'react';
 
-import { ToolTabs, type ToolTab } from '@/ui/ToolTabs';
+import { ToolRail, ToolTabs, type ToolTab } from '@/ui/ToolTabs';
 
 export type EditorTab = 'cut' | 'clip' | 'effects' | 'layers' | 'title' | 'captions' | 'voice' | 'music' | 'sound' | 'color' | 'transitions';
 
@@ -20,4 +20,9 @@ const TABS: (ToolTab<EditorTab> & { studio?: boolean })[] = [
 
 export const EditorTabs = memo(function EditorTabs({ value, onChange, studio }: { value: EditorTab; onChange: (tab: EditorTab) => void; studio: boolean }) {
   return <ToolTabs tabs={TABS.filter((t) => studio || !t.studio)} value={value} onChange={onChange} />;
+});
+
+/** En un ordenador, cortar está siempre a mano sobre la línea de tiempo y no necesita pestaña. */
+export const EditorRail = memo(function EditorRail({ value, onChange, studio }: { value: EditorTab; onChange: (tab: EditorTab) => void; studio: boolean }) {
+  return <ToolRail tabs={TABS.filter((t) => t.id !== 'cut' && (studio || !t.studio))} value={value} onChange={onChange} />;
 });

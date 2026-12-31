@@ -63,7 +63,7 @@ async function cadence(track: InputVideoTrack): Promise<{ fps?: number }> {
 
 function probe(uri: string): Promise<ProbeResult> {
   return within(PATIENCE, inspect(uri), () => {
-    throw new EngineError('unreadable', 'el móvil no termina de entregarlo. Si está en la nube, descárgalo antes en la galería');
+    throw new EngineError('unreadable', 'tu dispositivo no termina de entregarlo. Si está en la nube, descárgalo antes');
   });
 }
 
@@ -93,7 +93,7 @@ async function inspect(uri: string): Promise<ProbeResult> {
     noteError('Abrir', error);
     if (error instanceof EngineError) throw error;
     if ((error as DOMException)?.name === 'NotReadableError') {
-      throw new EngineError('unreadable', 'el móvil no ha dejado leerlo. Si está en la nube, descárgalo antes en la galería');
+      throw new EngineError('unreadable', 'tu dispositivo no ha dejado leerlo. Si está en la nube, descárgalo antes');
     }
     throw new EngineError('unreadable', 'No se ha podido leer el archivo. Puede estar dañado.');
   } finally {

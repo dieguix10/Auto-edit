@@ -14,6 +14,7 @@ import { Strip } from '@/ui/Strip';
 import { Tap } from '@/ui/Tap';
 import { Text } from '@/ui/Text';
 import { color, radius, space } from '@/ui/theme';
+import { useWide } from '@/ui/wide';
 
 import type { MaskTool, NewMask, Quick } from '../useMaskTool';
 import type { EditActions } from '../usePhotoEdit';
@@ -123,6 +124,7 @@ export function MasksPanel({ actions, tool, picking, onPick }: { actions: EditAc
 }
 
 function MaskEditor({ actions: { begin, drag, set }, tool, mask }: { actions: EditActions; tool: MaskTool; mask: Mask }) {
+  const wide = useWide();
   const change = (part: object) => drag((e) => patchMask(e, mask.id, (m) => ({ ...m, ...part }) as Mask));
   const painted = mask.kind === 'area' || mask.kind === 'brush';
   // En una selección hecha con IA lo que más se busca es separar al sujeto del fondo.
@@ -162,7 +164,7 @@ function MaskEditor({ actions: { begin, drag, set }, tool, mask }: { actions: Ed
       {painted && tool.mode !== 'tune' ? (
         <>
           <Text variant="small" tone="dim">
-            {tool.busy ? 'Buscando en la foto…' : mask.kind === 'area' ? `Toca un objeto para ${tool.mode === 'add' ? 'sumarlo' : 'quitarlo'}, o pinta con el dedo.` : 'Pinta con el dedo. Con dos te acercas, y el pincel se hace más fino.'}
+            {tool.busy ? 'Buscando en la foto…' : mask.kind === 'area' ? `Toca un objeto para ${tool.mode === 'add' ? 'sumarlo' : 'quitarlo'}, o pinta encima.` : wide ? 'Pinta con el ratón. Con la rueda te acercas, y el pincel se hace más fino.' : 'Pinta con el dedo. Con dos te acercas, y el pincel se hace más fino.'}
           </Text>
           <Slider label="Grosor" value={tool.size} min={0.008} max={0.16} step={0.001} origin={0.04} format={(v) => String(Math.round((v / 0.16) * 100))} onChange={tool.setSize} />
           <Slider label="Suavidad del borde" value={tool.soft} min={0} max={1} origin={0.5} onChange={tool.setSoft} />

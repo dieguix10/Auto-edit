@@ -1,7 +1,7 @@
 const MS = 260;
 
-/** Copia lo que se va, que React retira de golpe, y lo baja hasta que sale de la pantalla. */
-export function leave(shade: unknown, panel: unknown): void {
+/** Copia lo que se va, que React retira de golpe, y lo baja hasta que sale de la pantalla. Un diálogo, en vez de bajar, se apaga. */
+export function leave(shade: unknown, panel: unknown, dialog = false): void {
   if (!(shade instanceof HTMLElement) || !(panel instanceof HTMLElement) || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const host = document.createElement('div');
   host.inert = true;
@@ -19,7 +19,7 @@ export function leave(shade: unknown, panel: unknown): void {
   document.body.append(host);
   back.copy.animate({ opacity: 0 }, { duration: MS, easing: 'ease-out', fill: 'forwards' });
   sheet.copy
-    .animate({ transform: `translateY(${innerHeight - sheet.top}px)` }, { duration: MS, easing: 'cubic-bezier(.4, 0, .8, .6)', fill: 'forwards' })
+    .animate(dialog ? { opacity: 0, transform: 'scale(.98)' } : { transform: `translateY(${innerHeight - sheet.top}px)` }, { duration: dialog ? 140 : MS, easing: 'cubic-bezier(.4, 0, .8, .6)', fill: 'forwards' })
     .finished.catch(() => {})
     .then(() => host.remove());
 }

@@ -8,15 +8,15 @@ Las decisiones técnicas y el plan por fases están en [docs/ARQUITECTURA.md](do
 
 Cada cambio en `main` se comprueba, se compila y se guarda en la rama `gh-pages`, que es la que sirve GitHub Pages. No hay que hacer nada más. Si algún día no se publica, en **Settings › Pages** debe estar **Deploy from a branch**, rama `gh-pages`, carpeta `/ (root)`.
 
-Con una cuenta gratuita, el repositorio tiene que ser público. Es público el código, no tus vídeos: se procesan en el móvil y no se suben.
+Con una cuenta gratuita, el repositorio tiene que ser público. Es público el código, no tus vídeos: se procesan en tu dispositivo y no se suben.
 
 Para publicarla en otro sitio, `npm run build:flat` deja en `dist-flat/` la web en archivos sueltos, que funciona en cualquier dirección.
 
-La dirección es <https://dieguix10.github.io/Auto-edit/>. Para tenerla como app: en iPhone, Safari › Compartir › **Añadir a pantalla de inicio**; en Android, Chrome › menú › **Añadir a pantalla de inicio**.
+La dirección es <https://dieguix10.github.io/Auto-edit/>. Para tenerla como app: en iPhone, Safari › Compartir › **Añadir a pantalla de inicio**; en Android, Chrome › menú › **Añadir a pantalla de inicio**; en Windows, ábrela con Chrome o Edge y pulsa **Instalar programa** en la barra lateral, o el icono de instalar de la barra de direcciones.
 
-Los proyectos se guardan en ese móvil. Si borras la app o los datos del navegador, se pierden.
+Los proyectos se guardan en ese dispositivo: los del móvil no aparecen en el ordenador. Si borras la app o los datos del navegador, se pierden.
 
-## Empezar en Windows
+## Desarrollar en Windows
 
 Necesitas [Node.js](https://nodejs.org) 22 o posterior y Chrome o Edge.
 

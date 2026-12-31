@@ -5,21 +5,23 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from './Text';
 import { Inset } from './Strip';
 import { color, MAX_WIDTH, space, TAB_BAR } from './theme';
+import { EDGE, useWide } from './wide';
 
 /** Página de primer nivel, con título grande. */
-export function TabPage({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
+export function TabPage({ title, action, most = 720, children }: { title: string; action?: ReactNode; /** Hasta dónde crece en un ordenador. */ most?: number; children: ReactNode }) {
   const insets = useSafeAreaInsets();
+  const wide = useWide();
   return (
     <ScrollView
       style={styles.root}
-      contentContainerStyle={[styles.content, { paddingTop: insets.top + space.l }]}
-      showsVerticalScrollIndicator={false}
+      contentContainerStyle={[styles.content, { paddingTop: insets.top + space.l }, wide && { maxWidth: most, paddingHorizontal: EDGE, paddingTop: space.xl, paddingBottom: space.xxl }]}
+      showsVerticalScrollIndicator={wide}
     >
       <View style={styles.head}>
         <Text variant="display">{title}</Text>
         {action}
       </View>
-      <Inset value={space.gutter}>{children}</Inset>
+      <Inset value={wide ? EDGE : space.gutter}>{children}</Inset>
     </ScrollView>
   );
 }

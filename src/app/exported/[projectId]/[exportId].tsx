@@ -15,9 +15,12 @@ import { success } from '@/ui/haptics';
 import { router } from '@/ui/nav';
 import { NotFound } from '@/ui/NotFound';
 import { Notice } from '@/ui/Notice';
-import { goBack, Screen } from '@/ui/Screen';
+import { ASIDE, goBack, Screen } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
-import { color, MAX_WIDTH, radius, space } from '@/ui/theme';
+import { color, radius, space } from '@/ui/theme';
+import { useRoom, useWide } from '@/ui/wide';
+
+const MOST = 1240;
 
 export default function Exported() {
   const { projectId, exportId, warning } = useLocalSearchParams<{ projectId: string; exportId: string; warning?: string }>();
@@ -28,7 +31,9 @@ export default function Exported() {
   const [saved, setSaved] = useState<SaveResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
-  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const { height: windowHeight } = useWindowDimensions();
+  const wide = useWide();
+  const room = useRoom(MOST);
 
   const ref = record?.ref;
   useEffect(() => {
@@ -38,8 +43,8 @@ export default function Exported() {
 
   if (!project || !record) return <NotFound what="Este vídeo" />;
 
-  const inner = Math.min(windowWidth, MAX_WIDTH) - space.gutter * 2;
-  const width = Math.min(inner, (windowHeight * 0.52 * record.width) / record.height);
+  const [inner, tall] = wide ? [room - ASIDE, Math.min(720, windowHeight - 130)] : [room, windowHeight * 0.52];
+  const width = Math.min(inner, (tall * record.width) / record.height);
 
   const save = async () => {
     setError(null);
@@ -55,6 +60,8 @@ export default function Exported() {
   return (
     <Screen
       title={project.name}
+      most={MOST}
+      side={<View style={[styles.frame, { width, height: (width * record.height) / record.width }]}>{uri ? <Playback uri={uri} /> : null}</View>}
       backdrop={<Backdrop media={{ ref: record.ref, kind: 'video' }} time={record.duration / 3} />}
       action={<IconButton icon="trash" size={18} label="Eliminar este vídeo" onPress={() => setConfirming(true)} />}
       footer={
@@ -64,7 +71,6 @@ export default function Exported() {
         </View>
       }
     >
-      <View style={[styles.frame, { width, height: (width * record.height) / record.width }]}>{uri ? <Playback uri={uri} /> : null}</View>
       <View style={{ gap: 4 }}>
         <Text variant="title">{clock(record.duration)}</Text>
         <Text tone="dim">

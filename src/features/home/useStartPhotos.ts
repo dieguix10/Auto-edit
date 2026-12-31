@@ -12,8 +12,8 @@ export function useStartPhotos() {
   const { add, busy, error, route } = useAddPhotos();
   const [applying, setApplying] = useState<string | null>(null);
 
-  const start = async ({ look, step }: { look?: PhotoLook; step?: FirstStep }) => {
-    const added = await add();
+  const start = async ({ look, step, files }: { look?: PhotoLook; step?: FirstStep; /** Soltadas en la ventana. */ files?: File[] }) => {
+    const added = await add(files);
     const { setEdit, setCover } = usePhotos.getState();
     if (look) for (const p of added) setEdit(p.id, { ...p.edit, look });
     const next = route(added);

@@ -4,11 +4,15 @@ import Animated, { type AnimatedStyle, useAnimatedStyle, useReducedMotion, useSh
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 interface Props extends Omit<PressableProps, 'style'> {
+  /** Cómo responde al ratón: 'main' es un botón claro y 'round' uno que solo es un dibujo. */
+  look?: 'main' | 'round';
+  /** Atajo de teclado que hace lo mismo. */
+  keys?: string;
   style?: StyleProp<AnimatedStyle<ViewStyle>>;
 }
 
 /** Superficie pulsable con la respuesta táctil común a toda la app. */
-export function Tap({ style, disabled, onPressIn, onPressOut, children, accessibilityState, ...rest }: Props) {
+export function Tap({ style, look, keys, disabled, onPressIn, onPressOut, children, accessibilityState, ...rest }: Props) {
   const { checked, selected, expanded } = accessibilityState ?? {};
   const pressed = useSharedValue(0);
   const still = useReducedMotion();
@@ -33,6 +37,7 @@ export function Tap({ style, disabled, onPressIn, onPressOut, children, accessib
         pressed.value = withTiming(0, { duration: 180 });
         onPressOut?.(e);
       }}
+      {...({ dataSet: { tap: look ?? 'plain', keys } } as object)}
       {...rest}
       style={[style, animated]}
     >

@@ -117,7 +117,7 @@ export function useMaskTool(lab: PhotoLab | null, { edit, begin, drag, set }: Ed
       if (phase === 'end') {
         void think(async () => {
           const found = await lab!.select([path[0]], { mask, remove: erase });
-          if (!found) return setNote('Ahí no he encontrado nada. Pinta con el dedo por encima.');
+          if (!found) return setNote('Ahí no he encontrado nada. Pinta por encima.');
           const ref = await keep(found);
           set((e) => patchMask(e, mask.id, (m) => (m.kind === 'area' ? { ...m, ref, strokes: [] } : m)));
         });

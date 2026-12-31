@@ -14,6 +14,9 @@ import { usePresets } from '@/data/presets';
 import { useProjects } from '@/data/projects';
 import { flushWrites } from '@/data/storage';
 import { useTaste } from '@/data/taste';
+import { OpenWith } from '@/features/media/OpenWith';
+import { DropVeil } from '@/ui/DropVeil';
+import '@/ui/mouse';
 import { Arrival } from '@/ui/nav';
 import { hideSplash } from '@/ui/splash';
 import { color, font } from '@/ui/theme';
@@ -55,6 +58,8 @@ export default function RootLayout() {
           <Stack.Screen name="project/[id]/processing" options={{ gestureEnabled: false, animation: 'fade' }} />
         </Stack>
         <Arrival />
+        <OpenWith />
+        <DropVeil />
       </ThemeProvider>
     </SafeAreaProvider>
   );

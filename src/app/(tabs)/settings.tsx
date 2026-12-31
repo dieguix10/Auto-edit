@@ -10,6 +10,7 @@ import { useTaste } from '@/data/taste';
 import { engine } from '@/engine/engine';
 import { Button } from '@/ui/Button';
 import { FormatPicker } from '@/ui/FormatPicker';
+import { useInstall } from '@/ui/install';
 import { router } from '@/ui/nav';
 import { Notice } from '@/ui/Notice';
 import { Group, Row, Section } from '@/ui/Section';
@@ -18,10 +19,26 @@ import { TabPage } from '@/ui/TabPage';
 import { Text } from '@/ui/Text';
 import { Toggle } from '@/ui/Toggle';
 import { space } from '@/ui/theme';
+import { useWide } from '@/ui/wide';
+
+/** Lo que hace el teclado en el editor de vídeo. */
+const SHORTCUTS: [string, string][] = [
+  ['Reproducir o parar', 'Espacio'],
+  ['Dividir el clip', 'S'],
+  ['Eliminar el clip', 'Supr'],
+  ['Duplicar el clip', 'Ctrl + D'],
+  ['Moverse una décima', '← →'],
+  ['Moverse un segundo', 'Mayús + ← →'],
+  ['Acercar o alejar la línea de tiempo', '+ −'],
+  ['Deshacer y rehacer', 'Ctrl + Z, Ctrl + Y'],
+  ['Exportar', 'Ctrl + E'],
+];
 
 export default function Settings() {
   const { format, resolution, fps, set } = usePreferences();
   const projects = useRecentProjects();
+  const wide = useWide();
+  const install = useInstall();
   const used = projects.reduce((sum, p) => sum + projectBytes(p), 0);
   return (
     <TabPage title="Ajustes">
@@ -54,8 +71,18 @@ export default function Settings() {
         />
       </Section>
       <Learned />
+      {wide ? (
+        <Section title="Atajos del editor">
+          <Group>
+            {SHORTCUTS.map(([what, keys], i) => (
+              <Row key={what} title={what} value={keys} last={i === SHORTCUTS.length - 1} />
+            ))}
+          </Group>
+        </Section>
+      ) : null}
       <Section title="Aplicación">
         <Group>
+          {install ? <Row title="Instalar en este ordenador" detail="Se abre en su propia ventana, como un programa más" onPress={install} /> : null}
           <Row title="Almacenamiento" value={bytes(used)} onPress={() => router.push('/storage')} />
           <Row title="Privacidad" onPress={() => router.push('/privacy')} />
           <Row title="Qué hace y qué no" onPress={() => router.push('/capabilities')} />

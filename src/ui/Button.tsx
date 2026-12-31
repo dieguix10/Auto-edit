@@ -25,6 +25,7 @@ export function Button({ label, onPress, kind = 'primary', icon, disabled: off, 
     <Tap
       onPress={onPress}
       disabled={disabled}
+      look={onLight ? 'main' : undefined}
       style={[
         styles.button,
         kind === 'primary' && { backgroundColor: disabled ? color.raised : color.text },
@@ -47,6 +48,7 @@ export function IconButton({
   disabled,
   filled,
   size = 20,
+  keys,
   style,
 }: {
   icon: IconName;
@@ -56,10 +58,11 @@ export function IconButton({
   disabled?: boolean;
   filled?: boolean;
   size?: number;
+  keys?: string;
   style?: StyleProp<ViewStyle>;
 }) {
   return (
-    <Tap onPress={onPress} disabled={disabled} accessibilityLabel={label} hitSlop={4} style={[styles.icon, style]}>
+    <Tap look="round" keys={keys} onPress={onPress} disabled={disabled} accessibilityLabel={label} hitSlop={4} style={[styles.icon, style]}>
       <View style={{ opacity: disabled ? 0.35 : 1 }}>
         <Icon name={icon} size={size} filled={filled} />
       </View>

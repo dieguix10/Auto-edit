@@ -7,7 +7,7 @@ import { importFile } from '@/data/mediaStore';
 import { readStudioPhoto } from '@/data/photo';
 import { type PhotoDoc, usePhotos } from '@/data/photos';
 import { errorMessage } from '@/engine/types';
-import { openLibrary } from '@/features/media/openLibrary';
+import { describe, openLibrary } from '@/features/media/openLibrary';
 
 /** Compartido: las fotos se eligen en la portada, pero el aviso hay que leerlo en la pantalla que se abre después. */
 const useProblem = create<{ error: string | null }>(() => ({ error: null }));
@@ -18,9 +18,10 @@ export function useAddPhotos() {
   const [busy, setBusy] = useState<{ done: number; total: number } | null>(null);
   const error = useProblem((s) => s.error);
 
-  const add = async (): Promise<PhotoDoc[]> => {
+  /** Con `files`, las que se han soltado en la ventana; sin ellas se abre la galería. */
+  const add = async (files?: File[]): Promise<PhotoDoc[]> => {
     clearPhotoProblem();
-    const assets = (await openLibrary('photos'))?.slice(0, LIMITS.files);
+    const assets = (await (files ? describe(files) : openLibrary('photos')))?.slice(0, LIMITS.files);
     if (!assets) return [];
     const added: PhotoDoc[] = [];
     const problems = new Set<string>();

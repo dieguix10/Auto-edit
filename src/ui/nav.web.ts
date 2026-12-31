@@ -9,6 +9,8 @@ import { LANDING, TAB_BAR_ID } from './hero';
 type Way = 'forward' | 'back' | 'fade';
 
 export const glides = typeof document !== 'undefined' && 'startViewTransition' in document;
+/** La misma medida que `isWide`. */
+const desk = matchMedia('(min-width: 900px) and (min-height: 500px)');
 const calm = glides ? matchMedia('(prefers-reduced-motion: reduce)') : null;
 
 const EASE = 'cubic-bezier(.32, .72, 0, 1)';
@@ -32,6 +34,11 @@ html[data-way=back]::view-transition-new(root) { animation-name: nav-leave; anim
 ::view-transition-old(${HERO}), ::view-transition-new(${HERO}) { width: 100%; height: 100%; object-fit: cover; mix-blend-mode: normal; animation: none }
 /* La que se tocó tapa a la que llega hasta que esta ha cargado. */
 ::view-transition-old(${HERO}) { z-index: 1; animation: .2s .22s ease-out both nav-out }
+/* En una ventana de ordenador una pantalla entera deslizándose marea: se funde. */
+@media (min-width: 900px) and (min-height: 500px) {
+  html[data-way=forward]::view-transition-old(root), html[data-way=back]::view-transition-old(root) { z-index: auto; animation: .1s ease-in both nav-out }
+  html[data-way=forward]::view-transition-new(root), html[data-way=back]::view-transition-new(root) { animation: .24s .05s ease-out both nav-in }
+}
 @keyframes nav-out { to { opacity: 0 } }
 @keyframes nav-in { from { opacity: 0 } }
 @keyframes nav-enter { from { transform: translateX(100%) } }
@@ -57,7 +64,8 @@ const inSight = (el: HTMLElement | null | undefined): el is HTMLElement => {
   return !!box && box.bottom > 0 && box.top < innerHeight;
 };
 // Las pantallas de debajo siguen puestas, aunque ocultas: solo cuenta la que se ve.
-const landing = () => [...document.querySelectorAll<HTMLElement>(`#${LANDING}`)].find(inSight);
+const visible = (id: string) => [...document.querySelectorAll<HTMLElement>(`#${id}`)].find(inSight);
+const landing = () => visible(LANDING);
 
 /** De qué foto salió cada pantalla, para devolverla a su sitio al volver. */
 const origins = new Map<string, HTMLElement>();
@@ -81,9 +89,10 @@ function move(way: Way, go: () => void) {
   let end: HTMLElement | undefined;
   let round: [string, string] | null = null;
   if (travels) start.style.viewTransitionName = HERO;
-  // Entre pestañas la barra no se mueve; en lo demás, se va con su pantalla.
-  const bar = way === 'fade' ? document.getElementById(TAB_BAR_ID) : null;
-  if (bar) bar.style.viewTransitionName = 'tabs';
+  // Entre pestañas la barra no se mueve; en lo demás, se va con su pantalla. La lateral de un ordenador se queda siempre.
+  const stays = way === 'fade' || desk.matches;
+  const bars = [stays ? visible(TAB_BAR_ID) : null];
+  if (bars[0]) bars[0].style.viewTransitionName = 'tabs';
   page.dataset.way = travels ? 'zoom' : way;
 
   const change = document.startViewTransition(async () => {
@@ -98,6 +107,12 @@ function move(way: Way, go: () => void) {
     go();
     await settled;
     arrived = null;
+    if (bars[0]) {
+      // Cada pantalla trae la suya: el nombre pasa a la que se ve ahora.
+      bars[0].style.viewTransitionName = '';
+      bars[1] = visible(TAB_BAR_ID);
+      if (bars[1]) bars[1].style.viewTransitionName = 'tabs';
+    }
     if (!travels) return;
     start.style.viewTransitionName = '';
     const target = way === 'back' ? origin : landing();
@@ -118,7 +133,7 @@ function move(way: Way, go: () => void) {
       leaving = false;
       if (travels) start.style.viewTransitionName = '';
       if (end) end.style.viewTransitionName = '';
-      if (bar) bar.style.viewTransitionName = '';
+      for (const bar of bars) if (bar) bar.style.viewTransitionName = '';
       if (way !== 'back' && from) origins.set(here(), from);
       if (current !== change) return;
       current = null;

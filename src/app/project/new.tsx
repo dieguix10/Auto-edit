@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, TextInput, View } from 'react-native';
 
 import { LOOKS } from '@/core/color';
 import { clock, dayMonth, plural } from '@/core/format';
@@ -18,28 +18,31 @@ import { CopyNotice } from '@/features/media/CopyNotice';
 import { Adapting } from '@/features/media/Adapting';
 import { takeChosen } from '@/features/media/handoff';
 import { MaterialCell } from '@/features/media/MaterialCell';
-import { preparesVideos, type Wanted } from '@/features/media/openLibrary';
+import { describe, preparesVideos, type Wanted } from '@/features/media/openLibrary';
 import { pickMedia, type Adaptation } from '@/features/media/pickMedia';
 import { Trouble } from '@/features/media/Trouble';
 import { useCover, type Coverable } from '@/features/media/useCover';
 import { errorMessage } from '@/engine/types';
 import { Button } from '@/ui/Button';
+import { useDrop } from '@/ui/drop';
 import { FormatPicker } from '@/ui/FormatPicker';
 import { LANDING } from '@/ui/hero';
 import { Icon } from '@/ui/Icon';
 import { Loader } from '@/ui/Loader';
 import { router } from '@/ui/nav';
 import { Notice } from '@/ui/Notice';
-import { Screen } from '@/ui/Screen';
+import { ASIDE, Screen } from '@/ui/Screen';
 import { Section } from '@/ui/Section';
 import { Segmented } from '@/ui/Segmented';
 import { Sweep } from '@/ui/Sweep';
 import { Tap } from '@/ui/Tap';
 import { Text } from '@/ui/Text';
-import { color, font, MAX_WIDTH, radius, space } from '@/ui/theme';
+import { color, font, radius, space } from '@/ui/theme';
 import { useEvent } from '@/ui/useEvent';
+import { columnsIn, useRoom, useWide } from '@/ui/wide';
 
 const COLUMNS = 3;
+const MOST = 1160;
 
 /** Algunos navegadores solo enseñan un tipo de archivo cuando se piden los dos: así siempre hay salida. */
 const ONLY = [
@@ -76,8 +79,9 @@ export default function NewProject() {
 
   const [today] = useState(() => dayMonth(Date.now()));
 
-  const { width } = useWindowDimensions();
-  const cell = (Math.min(width, MAX_WIDTH) - space.gutter * 2 - space.s * (COLUMNS - 1)) / COLUMNS;
+  const wide = useWide();
+  const room = useRoom(MOST);
+  const cell = wide ? columnsIn(room - ASIDE, 128, space.s).cell : (room - space.s * (COLUMNS - 1)) / COLUMNS;
   const placeholder = `${start ? { auto: 'Montaje', manual: 'Montaje', talk: 'Vídeo hablado', photos: 'Fotos' }[start.id] : (template?.name ?? 'Montaje')} ${today}`;
   const footage = media.reduce((sum, m) => sum + m.duration, 0);
 
@@ -134,6 +138,8 @@ export default function NewProject() {
   });
   useEffect(() => collect(), [collect]);
 
+  useDrop(importing ? null : (files) => void add('all', describe(files)));
+
   const removeItem = (item: MediaItem) => {
     setMedia((list) => list.filter((m) => m.id !== item.id));
     void deleteFile(item.ref);
@@ -151,25 +157,22 @@ export default function NewProject() {
     router.replace(manual ? `/project/${project.id}/editor` : `/project/${project.id}/auto`);
   };
 
-  return (
-    <Screen
-      title={title}
-      footer={<Button label={manual ? 'Abrir el editor' : 'Continuar'} onPress={next} disabled={media.length === 0 || importing != null} />}
-    >
+  const material = (
+    <>
       {template ? <Intro template={template} /> : null}
       <Section
         title="Material"
         aside={media.length > 0 ? `${plural(media.length, 'archivo', 'archivos')}${footage > 0 ? ` · ${clock(footage)}` : ''}` : undefined}
       >
         {media.length === 0 && !importing ? (
-          <Tap onPress={() => void add(usual)} style={styles.empty} accessibilityLabel="Elegir vídeos y fotos">
+          <Tap onPress={() => void add(usual)} style={[styles.empty, wide && styles.zone]} accessibilityLabel="Elegir vídeos y fotos">
             <View style={styles.plus}>
               <Icon name="plus" size={22} tint={color.onLight} />
             </View>
             <View style={{ alignItems: 'center', gap: 2 }}>
               <Text variant="heading">{start?.ask ?? 'Elige vídeos y fotos'}</Text>
               <Text variant="small" tone="faint">
-                Puedes marcar varios a la vez
+                {wide ? 'O arrástralos hasta esta ventana' : 'Puedes marcar varios a la vez'}
               </Text>
             </View>
           </Tap>
@@ -229,7 +232,16 @@ export default function NewProject() {
         ) : null}
         {problems ? <Trouble {...problems} /> : null}
       </Section>
+    </>
+  );
 
+  return (
+    <Screen
+      title={title}
+      most={MOST}
+      side={material}
+      footer={<Button label={manual ? 'Abrir el editor' : 'Continuar'} onPress={next} disabled={media.length === 0 || importing != null} />}
+    >
       <Section title="Formato de salida">
         <FormatPicker value={settings.format} onChange={(format) => setSettings({ ...settings, format })} />
       </Section>
@@ -287,6 +299,7 @@ const styles = StyleSheet.create({
   intro: { flexDirection: 'row', alignItems: 'center', gap: space.l },
   cover: { width: 84, height: 105, borderRadius: radius.m, overflow: 'hidden', backgroundColor: color.raised },
   empty: { height: 208, borderRadius: radius.l, backgroundColor: color.surface, alignItems: 'center', justifyContent: 'center', gap: space.l },
+  zone: { height: 300, borderWidth: 1.5, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.16)' },
   plus: { width: 48, height: 48, borderRadius: radius.full, backgroundColor: color.text, alignItems: 'center', justifyContent: 'center' },
   only: { flexDirection: 'row', gap: space.s },
   onlyItem: { flex: 1, height: 46, borderRadius: radius.m, backgroundColor: color.surface, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.s },

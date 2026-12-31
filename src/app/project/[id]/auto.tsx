@@ -37,6 +37,7 @@ import { Sheet } from '@/ui/Sheet';
 import { Strip } from '@/ui/Strip';
 import { Text } from '@/ui/Text';
 import { color, font, radius, space } from '@/ui/theme';
+import { useWide } from '@/ui/wide';
 
 type Panel = 'captions' | 'music' | 'sound' | 'transitions' | 'color' | 'effects' | 'title' | 'search' | 'rhythm';
 
@@ -48,6 +49,7 @@ export default function AutoEditor() {
   const [open, setOpen] = useState<Panel | null>(null);
   const [saving, setSaving] = useState(false);
   const [menu, setMenu] = useState(false);
+  const wide = useWide();
   if (!project) return <NotFound />;
 
   const { settings, media } = project;
@@ -62,22 +64,47 @@ export default function AutoEditor() {
   const cover = media.find((m) => m.use !== 'skip') ?? media[0];
   const sample = { media: cover, time: (cover?.duration ?? 0) / 2, log: lutOf(cover, media, settings.color) };
 
+  const style = (
+    <Section title="Estilo">
+      <StylePicker
+        settings={settings}
+        auto={engine.canCompose}
+        onChange={(s) => {
+          if (!s) set({ autoStyle: true });
+          else replace({ ...(engine.canCompose ? changeStyle(settings, s) : { ...settings, style: s }), autoStyle: false });
+        }}
+      />
+    </Section>
+  );
+  const material = (
+    <Section title="Material" aside={`${plural(media.length, 'archivo', 'archivos')} · ${clock(footage)}`}>
+      <Strip>
+        {media.map((m) => (
+          <MaterialCell key={m.id} media={m} size={84} onChange={(use) => setUse(m, use)} />
+        ))}
+      </Strip>
+      <Text variant="small" tone="faint">
+        Toca un archivo para marcarlo como imprescindible o dejarlo fuera.
+      </Text>
+    </Section>
+  );
+
   return (
     <Screen
       title={project.name}
+      most={1160}
+      side={
+        wide ? (
+          <>
+            {style}
+            {material}
+          </>
+        ) : undefined
+      }
       action={<IconButton icon="more" label="Más opciones del proyecto" onPress={() => setMenu(true)} />}
       footer={<Button label={project.timeline ? 'Volver a montar' : 'Crear montaje'} onPress={() => (project.timeline ? setConfirming(true) : start())} />}
     >
-      <Section title="Estilo">
-        <StylePicker
-          settings={settings}
-          auto={engine.canCompose}
-          onChange={(s) => {
-            if (!s) set({ autoStyle: true });
-            else replace({ ...(engine.canCompose ? changeStyle(settings, s) : { ...settings, style: s }), autoStyle: false });
-          }}
-        />
-      </Section>
+      {wide ? null : style}
 
       <Section title="Duración">
         <Segmented label="Duración" options={DURATIONS} value={settings.targetDuration} onChange={(d) => replace(changeDuration(settings, d))} />
@@ -135,16 +162,7 @@ export default function AutoEditor() {
         <Button label="Guardar como estilo propio" icon="bookmark" kind="plain" onPress={() => setSaving(true)} />
       </Section>
 
-      <Section title="Material" aside={`${plural(media.length, 'archivo', 'archivos')} · ${clock(footage)}`}>
-        <Strip>
-          {media.map((m) => (
-            <MaterialCell key={m.id} media={m} size={84} onChange={(use) => setUse(m, use)} />
-          ))}
-        </Strip>
-        <Text variant="small" tone="faint">
-          Toca un archivo para marcarlo como imprescindible o dejarlo fuera.
-        </Text>
-      </Section>
+      {wide ? null : material}
 
       {engine.canCompose ? null : (
         <Group>

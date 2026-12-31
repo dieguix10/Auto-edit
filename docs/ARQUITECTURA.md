@@ -81,6 +81,13 @@ Con las mismas medidas y la misma semilla sale siempre el mismo montaje, así qu
 - **Selecciones.** El modelo devuelve una mancha aproximada y `core/photo/guides.ts` la ajusta a los bordes reales de la foto. Se guarda como imagen aparte, junto a los trazos del usuario.
 - **Contrato.** `engine/photoTypes.ts`. En el iPhone nativo todavía no existe y la entrada no se muestra.
 
+### Versión de ordenador
+
+- **La misma web.** `useWide()` (`ui/wide.ts`) decide según la ventana: desde 900 × 500 px. Un móvil tumbado es ancho pero no llega de alto, así que nunca la ve.
+- **Mismas piezas, otra colocación.** `Screen` admite `side`: en el móvil va encima del resto y en un ordenador en su propia columna. `Strip` pasa de fila deslizable a varias filas y `Sheet`, de hoja a diálogo.
+- **Ratón y teclado.** `ui/mouse.web.ts`, `ui/keys.web.ts` y `ui/drop.web.ts`. Los estilos del ratón están dentro de `(hover: hover) and (pointer: fine)`: en una pantalla táctil no se aplican.
+- **Instalada.** Se instala como programa desde Chrome o Edge. El manifiesto la ofrece en «Abrir con» para vídeos y fotos, y `OpenWith.web.tsx` los recoge. No hay copia sin conexión: hace falta internet para abrirla.
+
 ### Datos y privacidad
 
 Los proyectos se guardan en el dispositivo y los originales no se modifican. No hay cuentas ni analítica. Los modelos de reconocimiento y de voz, sus motores y la música se sirven desde la propia web: no se llama a ningún otro servidor. El de voz ocupa 78 MB con su motor, se descarga la primera vez que se piden subtítulos y se puede borrar en Ajustes › Almacenamiento. Si una función futura necesitara la nube, sería opcional, apagada por defecto y con confirmación archivo por archivo.
@@ -158,6 +165,7 @@ La 3b va antes que la 4: todo lo demás se apoya en ese motor.
 | --- | --- | --- |
 | Reglas y flujos | 242 pruebas, tipos y lint | |
 | Efectos, transiciones, letras y colores | Dibujados uno a uno con el compositor real y revisados. Coste por fotograma medido sin tarjeta gráfica | Rendimiento y batería en un móvil real |
+| Versión de ordenador | Recorridos con ratón y teclado en Chromium para Linux a 1280 × 600, 1440 × 860 y 1920 × 1080, exportación incluida. La instalación y «Abrir con» se han probado simulando los avisos del navegador. **Sin probar en un Windows real.** |
 | Versión web | Recorridos completos en Chromium para Linux a 320 y 390 px, 720p y 1080p, con vídeos sintéticos y fotos reales animadas. Fotos JPEG, PNG, WebP, AVIF y HEIC, giradas y de 48 megapíxeles. Vídeos H.264 hasta 4K y HEVC de 8 y 10 bits, HDR y girado. Conversión a 60 fps con un codificador lento y con la reproducción bloqueada: sin huecos mayores de 33 ms y cada imagen en su instante. En WebKitGTK, una grabación de iPhone a 60 fps conserva sus 244 fotogramas. Exportación en 4K. Tres grabaciones originales de iPhone y iPad con HDR y Dolby Vision, leídas en Chromium. Sincronía medida. Sin WebGL y sin decodificador de audio | Safari y iPhone reales, Chrome y Edge en Windows, vídeos reales, archivos largos |
 | Apple Log | Curva contra una referencia publicada. Color exportado contra la misma LUT aplicada con ffmpeg, sin desvío. Importar, montar y exportar en Chromium y en WebKitGTK, con H.264 y HEVC de 10 bits. Mezcla y fundido con vídeo normal | Un original en Apple Log de un iPhone, ProRes y el color de Safari en iOS: el material de prueba son grabaciones HDR de iPhone pasadas a Log |
 | Estudio de fotos | Cada ajuste, selección, recorte y borrado, en Chromium con gestos táctiles simulados y fotos reales. Sin tocar nada, el archivo guardado es idéntico al original salvo un nivel de 255. Fotos HEIC, giradas y de 24 megapíxeles. Abrir, ajustar, seleccionar con IA y guardar, también en WebKitGTK | Rendimiento, memoria y color en un iPhone real; pelo suelto y objetos finos en las selecciones |

@@ -119,7 +119,7 @@ export const Timeline = forwardRef<TimelineHandle, Props>(function Timeline(prop
     place(time.current * scale);
   });
 
-  useTouchGuard(scroll, held);
+  useTouchGuard(scroll, held, (factor) => onScale(clamp(scale * factor, SCALE.min, SCALE.max)));
 
   const clips = trim.clip ? props.clips.map((c) => (c.id === trim.clip!.id ? trim.clip! : c)) : props.clips;
   const offsets = clipOffsets(clips);

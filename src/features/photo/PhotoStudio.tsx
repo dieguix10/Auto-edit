@@ -16,6 +16,7 @@ import { Button, IconButton } from '@/ui/Button';
 import { ConfirmSheet } from '@/ui/ConfirmSheet';
 import { tick } from '@/ui/haptics';
 import { Icon } from '@/ui/Icon';
+import { useKeys } from '@/ui/keys';
 import { router } from '@/ui/nav';
 import { Notice } from '@/ui/Notice';
 import { goBack } from '@/ui/Screen';
@@ -24,8 +25,9 @@ import { Inset } from '@/ui/Strip';
 import { Tap } from '@/ui/Tap';
 import { Text } from '@/ui/Text';
 import { color, MAX_WIDTH, radius, space } from '@/ui/theme';
-import { ToolTabs, type ToolTab } from '@/ui/ToolTabs';
+import { ToolRail, ToolTabs, type ToolTab } from '@/ui/ToolTabs';
 import { useEvent } from '@/ui/useEvent';
+import { useWide } from '@/ui/wide';
 
 import type { FirstStep } from './first';
 import { DetailPanel, FinishPanel, HealPanel, LightPanel, PhotoColorPanel } from './panels/BasicPanels';
@@ -71,6 +73,7 @@ const FIRST_TOOL: Record<FirstStep, Part> = { auto: 'light', blur: 'masks', mono
 export function PhotoStudio({ doc, uri, first }: { doc: PhotoDoc; /** Falta un instante, mientras se busca el archivo. */ uri: string | null; /** Lo que se tocó en la portada. */ first?: FirstStep }) {
   const insets = useSafeAreaInsets();
   const window = useWindowDimensions();
+  const wide = useWide();
   const actions = usePhotoEdit(doc.id);
   const { edit, begin, drag, set } = actions;
   const [lab, setLab] = useState<PhotoLab | null>(null);
@@ -163,126 +166,133 @@ export function PhotoStudio({ doc, uri, first }: { doc: PhotoDoc; /** Falta un i
   const leave = () => {
     goBack();
   };
+  const save = () => setSaving([{ ...doc, edit }]);
+  const redo = () => actions.canRedo && actions.redo();
+  useKeys({
+    'mod+z': () => actions.canUndo && actions.undo(),
+    'mod+shift+z': redo,
+    'mod+y': redo,
+    'mod+s': () => lab && save(),
+  });
 
-  return (
-    <View style={[styles.root, { paddingTop: insets.top }]}>
-      <View style={styles.header}>
-        <IconButton icon="back" label="Volver" onPress={leave} />
-        <View style={styles.steps}>
-          <IconButton icon="undo" size={19} label="Deshacer" disabled={!actions.canUndo} onPress={actions.undo} />
-          <IconButton icon="redo" size={19} label="Rehacer" disabled={!actions.canRedo} onPress={actions.redo} />
+  const steps = (
+    <>
+      <IconButton icon="undo" size={19} label="Deshacer" keys="Ctrl+Z" disabled={!actions.canUndo} onPress={actions.undo} />
+      <IconButton icon="redo" size={19} label="Rehacer" keys="Ctrl+Y" disabled={!actions.canRedo} onPress={actions.redo} />
+    </>
+  );
+  const rest = (
+    <>
+      <IconButton icon="more" label="Más opciones" onPress={() => setMenu(true)} />
+      <Button label="Guardar" disabled={!lab} style={styles.save} onPress={save} />
+    </>
+  );
+  const stage = (
+    <View style={{ flex: 1 }}>
+      {uri ? (
+      <PhotoStage
+        uri={uri}
+        edit={edit}
+        mode={mode}
+        show={show}
+        plain={plain}
+        clip={clip && info}
+        onHistogram={measuring ? setHistogram : undefined}
+        onLab={setLab}
+        onError={setError}
+        onTap={onTap}
+        onPaint={onPaint}
+        onShape={(next, phase) => {
+          if (phase === 'start') begin();
+          else drag((e) => patchMask(e, next.id, () => next));
+        }}
+        onCrop={(crop, phase) => {
+          if (phase === 'start') begin();
+          else drag((e) => ({ ...e, crop }));
+        }}
+        onHold={(on) => {
+          setPlain(on);
+          if (on) {
+            setHeld(true);
+            usePreferences.getState().set({ knowsPhoto: true });
+          }
+        }}
+      />
+      ) : null}
+      {!lab && !error ? <Opening doc={doc} /> : null}
+      {!lab && error ? (
+        <View style={styles.wait}>
+          <Notice kind="error" title="No se ha podido abrir">
+            {error}
+          </Notice>
         </View>
-        <IconButton icon="more" label="Más opciones" onPress={() => setMenu(true)} />
-        <Button label="Guardar" disabled={!lab} style={styles.save} onPress={() => setSaving([{ ...doc, edit }])} />
-      </View>
-
-      <View style={{ flex: 1 }}>
-        {uri ? (
-        <PhotoStage
-          uri={uri}
-          edit={edit}
-          mode={mode}
-          show={show}
-          plain={plain}
-          clip={clip && info}
-          onHistogram={measuring ? setHistogram : undefined}
-          onLab={setLab}
-          onError={setError}
-          onTap={onTap}
-          onPaint={onPaint}
-          onShape={(next, phase) => {
-            if (phase === 'start') begin();
-            else drag((e) => patchMask(e, next.id, () => next));
-          }}
-          onCrop={(crop, phase) => {
-            if (phase === 'start') begin();
-            else drag((e) => ({ ...e, crop }));
-          }}
-          onHold={(on) => {
-            setPlain(on);
-            if (on) {
-              setHeld(true);
-              usePreferences.getState().set({ knowsPhoto: true });
-            }
-          }}
-        />
-        ) : null}
-        {!lab && !error ? <Opening doc={doc} /> : null}
-        {!lab && error ? (
-          <View style={styles.wait}>
-            <Notice kind="error" title="No se ha podido abrir">
-              {error}
-            </Notice>
+      ) : null}
+      {lab && error ? (
+        <View style={styles.wait}>
+          <Notice kind="error">{error}</Notice>
+        </View>
+      ) : null}
+      {lab && tool !== 'crop' ? (
+        <View style={styles.over} pointerEvents="box-none">
+          {auto ? (
+            <Tap onPress={auto} accessibilityLabel="Ajuste automático" style={styles.pill}>
+              <Icon name="auto" size={16} />
+              <Text variant="label">Auto</Text>
+            </Tap>
+          ) : (
+            <View />
+          )}
+          <View style={styles.right}>
+            <Tap onPress={() => setInfo(!info)} accessibilityLabel={info ? 'Ocultar el histograma' : 'Ver el histograma'} style={[styles.round, info && styles.on]}>
+              <Icon name="histogram" size={17} />
+            </Tap>
+            <Tap onPressIn={() => setPlain(true)} onPressOut={() => setPlain(false)} accessibilityLabel="Mantener pulsado para ver la original" style={styles.round}>
+              <Icon name="compare" size={17} />
+            </Tap>
           </View>
-        ) : null}
-        {lab && error ? (
-          <View style={styles.wait}>
-            <Notice kind="error">{error}</Notice>
-          </View>
-        ) : null}
-        {lab && tool !== 'crop' ? (
-          <View style={styles.over} pointerEvents="box-none">
-            {auto ? (
-              <Tap onPress={auto} accessibilityLabel="Ajuste automático" style={styles.pill}>
-                <Icon name="auto" size={16} />
-                <Text variant="label">Auto</Text>
-              </Tap>
-            ) : (
-              <View />
-            )}
-            <View style={styles.right}>
-              <Tap onPress={() => setInfo(!info)} accessibilityLabel={info ? 'Ocultar el histograma' : 'Ver el histograma'} style={[styles.round, info && styles.on]}>
-                <Icon name="histogram" size={17} />
-              </Tap>
-              <Tap onPressIn={() => setPlain(true)} onPressOut={() => setPlain(false)} accessibilityLabel="Mantener pulsado para ver la original" style={styles.round}>
-                <Icon name="compare" size={17} />
-              </Tap>
-            </View>
-          </View>
-        ) : null}
-        {lab && (plain || picking || (guide && !held && isEdited(edit) && mode.kind === 'look')) ? (
-          <View style={styles.hint} pointerEvents="none">
-            <Text variant="small">{plain ? 'Original' : picking ? PICK_HINT[picking] : 'Mantén pulsada la foto para ver la original'}</Text>
-          </View>
-        ) : null}
-        {info && histogram && tool !== 'crop' ? <HistogramCard value={histogram} clip={clip} onPress={() => setClip(!clip)} /> : null}
-      </View>
-
-      <ScrollView key={`${tool}:${mask?.id ?? ''}`} style={{ height, flexGrow: 0 }} contentContainerStyle={styles.panel} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-        <Inset value={space.gutter}>
-          <Appear key={lab ? 'ready' : 'wait'} style={{ gap: space.l }}>
-            {!lab ? null : tool === 'look' ? (
-              <LookPanel actions={actions} lab={lab} />
-            ) : tool === 'light' ? (
-              <LightPanel actions={actions} />
-            ) : tool === 'color' ? (
-              <PhotoColorPanel actions={actions} picking={picking === 'grey'} onPick={() => pick('grey')} />
-            ) : tool === 'crop' ? (
-              <CropPanel actions={actions} lab={lab} />
-            ) : tool === 'masks' ? (
-              <MasksPanel actions={actions} tool={masks} picking={picking === 'object' || picking === 'color' ? picking : null} onPick={setPicking} />
-            ) : tool === 'patches' ? (
-              <HealPanel actions={actions} size={healSize} onSize={setHealSize} />
-            ) : tool === 'detail' ? (
-              <DetailPanel actions={actions} />
-            ) : tool === 'curves' ? (
-              <CurvePanel actions={actions} histogram={histogram} />
-            ) : tool === 'mixer' ? (
-              <MixerPanel actions={actions} value={hue} onChange={setHue} picking={picking === 'hue'} onPick={() => pick('hue')} />
-            ) : tool === 'wheels' ? (
-              <WheelsPanel actions={actions} />
-            ) : (
-              <FinishPanel actions={actions} />
-            )}
-            {lab && !OWN_RESET.includes(tool) && isTouched(edit, tool) ? <Button label={`Restablecer ${TOOLS.find((t) => t.id === tool)!.label.toLowerCase()}`} kind="plain" onPress={() => set((e) => resetPart(e, tool))} /> : null}
-          </Appear>
-        </Inset>
-      </ScrollView>
-
-      <View style={{ paddingBottom: Math.max(insets.bottom, space.s) }}>
-        <ToolTabs tabs={TOOLS} value={tool} onChange={choose} marked={(id) => isTouched(edit, id)} />
-      </View>
-
+        </View>
+      ) : null}
+      {lab && (plain || picking || (guide && !held && isEdited(edit) && mode.kind === 'look')) ? (
+        <View style={styles.hint} pointerEvents="none">
+          <Text variant="small">{plain ? 'Original' : picking ? PICK_HINT[picking] : 'Mantén pulsada la foto para ver la original'}</Text>
+        </View>
+      ) : null}
+      {info && histogram && tool !== 'crop' ? <HistogramCard value={histogram} clip={clip} onPress={() => setClip(!clip)} /> : null}
+    </View>
+  );
+  const options = (
+    <Inset value={space.gutter}>
+      <Appear key={lab ? 'ready' : 'wait'} style={{ gap: space.l }}>
+        {!lab ? null : tool === 'look' ? (
+          <LookPanel actions={actions} lab={lab} />
+        ) : tool === 'light' ? (
+          <LightPanel actions={actions} />
+        ) : tool === 'color' ? (
+          <PhotoColorPanel actions={actions} picking={picking === 'grey'} onPick={() => pick('grey')} />
+        ) : tool === 'crop' ? (
+          <CropPanel actions={actions} lab={lab} />
+        ) : tool === 'masks' ? (
+          <MasksPanel actions={actions} tool={masks} picking={picking === 'object' || picking === 'color' ? picking : null} onPick={setPicking} />
+        ) : tool === 'patches' ? (
+          <HealPanel actions={actions} size={healSize} onSize={setHealSize} />
+        ) : tool === 'detail' ? (
+          <DetailPanel actions={actions} />
+        ) : tool === 'curves' ? (
+          <CurvePanel actions={actions} histogram={histogram} />
+        ) : tool === 'mixer' ? (
+          <MixerPanel actions={actions} value={hue} onChange={setHue} picking={picking === 'hue'} onPick={() => pick('hue')} />
+        ) : tool === 'wheels' ? (
+          <WheelsPanel actions={actions} />
+        ) : (
+          <FinishPanel actions={actions} />
+        )}
+        {lab && !OWN_RESET.includes(tool) && isTouched(edit, tool) ? <Button label={`Restablecer ${TOOLS.find((t) => t.id === tool)!.label.toLowerCase()}`} kind="plain" onPress={() => set((e) => resetPart(e, tool))} /> : null}
+      </Appear>
+    </Inset>
+  );
+  const marked = (id: Part) => isTouched(edit, id);
+  const sheets = (
+    <>
       {saving && lab ? <SaveSheet docs={saving} lab={lab} onClose={() => setSaving(null)} /> : null}
       {menu ? (
         <PhotoMenu
@@ -299,7 +309,7 @@ export function PhotoStudio({ doc, uri, first }: { doc: PhotoDoc; /** Falta un i
       <ConfirmSheet
         visible={removing}
         title="¿Eliminar esta foto?"
-        message="Se borran la copia que guarda AutoCut y sus ajustes. La foto original de tu galería no se toca."
+        message="Se borran la copia que guarda AutoCut y sus ajustes. La foto original no se toca."
         action="Eliminar foto"
         onConfirm={() => {
           leave();
@@ -307,6 +317,52 @@ export function PhotoStudio({ doc, uri, first }: { doc: PhotoDoc; /** Falta un i
         }}
         onClose={() => setRemoving(false)}
       />
+    </>
+  );
+
+  if (wide) {
+    return (
+      <View style={styles.wide}>
+        <View style={styles.header}>
+          <IconButton icon="back" label="Volver" onPress={leave} />
+          <Text variant="heading" numberOfLines={1} style={{ flexShrink: 1, marginRight: space.l }}>
+            {doc.name}
+          </Text>
+          {steps}
+          <View style={{ flex: 1 }} />
+          {rest}
+        </View>
+        <View style={styles.desk}>
+          {stage}
+          <ScrollView key={`${tool}:${mask?.id ?? ''}`} style={styles.aside} contentContainerStyle={styles.panel} keyboardShouldPersistTaps="handled">
+            {options}
+          </ScrollView>
+          <ToolRail tabs={TOOLS} value={tool} onChange={choose} marked={marked} />
+        </View>
+        {sheets}
+      </View>
+    );
+  }
+
+  return (
+    <View style={[styles.root, { paddingTop: insets.top }]}>
+      <View style={styles.header}>
+        <IconButton icon="back" label="Volver" onPress={leave} />
+        <View style={styles.steps}>{steps}</View>
+        {rest}
+      </View>
+
+      {stage}
+
+      <ScrollView key={`${tool}:${mask?.id ?? ''}`} style={{ height, flexGrow: 0 }} contentContainerStyle={styles.panel} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        {options}
+      </ScrollView>
+
+      <View style={{ paddingBottom: Math.max(insets.bottom, space.s) }}>
+        <ToolTabs tabs={TOOLS} value={tool} onChange={choose} marked={marked} />
+      </View>
+
+      {sheets}
     </View>
   );
 }
@@ -361,6 +417,9 @@ function PhotoMenu({ doc, onClose, onPaste, onReset, onRemove }: { doc: PhotoDoc
 }
 
 const styles = StyleSheet.create({
+  wide: { flex: 1, backgroundColor: color.bg },
+  desk: { flex: 1, flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line },
+  aside: { width: 362, flexGrow: 0, flexShrink: 0, borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: color.line },
   root: { flex: 1, backgroundColor: color.bg, width: '100%', maxWidth: MAX_WIDTH, alignSelf: 'center' },
   header: { height: 52, flexDirection: 'row', alignItems: 'center', paddingLeft: space.s, paddingRight: space.l },
   steps: { flex: 1, flexDirection: 'row', justifyContent: 'center', paddingLeft: 60 },

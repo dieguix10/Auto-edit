@@ -67,7 +67,7 @@ export function PhotoStage(props: StageProps) {
       );
     const lost = (event: Event) => {
       event.preventDefault();
-      if (alive) live.current.onError('El móvil ha cerrado los gráficos para ahorrar memoria. Tus cambios están guardados: vuelve a abrir la foto.');
+      if (alive) live.current.onError('Se han cerrado los gráficos para ahorrar memoria. Tus cambios están guardados: vuelve a abrir la foto.');
     };
     canvas.addEventListener('webglcontextlost', lost);
     void start();

@@ -20,7 +20,11 @@ export const preparesVideos = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/
  * Aquí no se abre nada: las medidas las leen después el motor y `readPhoto`, archivo por archivo.
  */
 export async function openLibrary(want: Wanted): Promise<ImagePickerAsset[] | null> {
-  const files = await chooseFiles(ACCEPT[want]);
+  return describe(await chooseFiles(ACCEPT[want]));
+}
+
+/** Lo que se ha soltado en la ventana, como si se hubiera elegido. */
+export async function describe(files: File[]): Promise<ImagePickerAsset[] | null> {
   if (files.length === 0) return null;
   return Promise.all(files.map(async (file) => ({ uri: '', file, fileName: file.name, fileSize: file.size, type: await kindOf(file), width: 0, height: 0 })));
 }

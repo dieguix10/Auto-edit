@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { CATEGORIES, TEMPLATES, type CategoryId } from '@/core/templates';
 import { usePresets, type Preset } from '@/data/presets';
@@ -11,22 +11,26 @@ import { ConfirmSheet } from '@/ui/ConfirmSheet';
 import { router } from '@/ui/nav';
 import { Section } from '@/ui/Section';
 import { TabPage } from '@/ui/TabPage';
-import { MAX_WIDTH, space } from '@/ui/theme';
+import { space } from '@/ui/theme';
+import { columnsIn, useRoom, useWide } from '@/ui/wide';
 
 const ALL = 'all';
+const MOST = 1240;
 
 export default function Templates() {
   const { presets, remove } = usePresets();
   const [category, setCategory] = useState<CategoryId | typeof ALL>(ALL);
   const [target, setTarget] = useState<Preset | null>(null);
-  const { width } = useWindowDimensions();
-  const card = (Math.min(width, MAX_WIDTH) - space.gutter * 2 - space.m) / 2;
+  const wide = useWide();
+  const room = useRoom(MOST, true);
+  const card = wide ? columnsIn(room, 170, space.l).cell : (room - space.m) / 2;
+  const grid = [styles.grid, wide && { columnGap: space.l }];
   const shown = TEMPLATES.filter((t) => category === ALL || t.category === category);
   return (
-    <TabPage title="Plantillas">
+    <TabPage title="Plantillas" most={MOST}>
       {presets.length > 0 ? (
         <Section title="Tus estilos">
-          <View style={styles.grid}>
+          <View style={grid}>
             {presets.map((p) => (
               <View key={p.id}>
                 <TemplateCard template={p} width={card} onPress={() => router.push(`/project/new?preset=${p.id}`)} />
@@ -38,7 +42,7 @@ export default function Templates() {
       ) : null}
       <View style={{ gap: space.l }}>
         <Chips label="Categoría" value={category} onChange={setCategory} options={[{ value: ALL, label: 'Todas' }, ...CATEGORIES.map((c) => ({ value: c.id, label: c.name }))]} />
-        <Appear key={category} style={styles.grid}>
+        <Appear key={category} style={grid}>
           {shown.map((t) => (
             <TemplateCard key={t.id} template={t} width={card} onPress={() => router.push(`/project/new?template=${t.id}`)} />
           ))}

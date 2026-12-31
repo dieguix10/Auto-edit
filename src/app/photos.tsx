@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { plural } from '@/core/format';
 import { pasteEdit } from '@/core/photo/edit';
@@ -16,17 +16,21 @@ import { Notice } from '@/ui/Notice';
 import { Screen } from '@/ui/Screen';
 import { Tap } from '@/ui/Tap';
 import { Text } from '@/ui/Text';
-import { MAX_WIDTH, space } from '@/ui/theme';
+import { useDrop } from '@/ui/drop';
+import { space } from '@/ui/theme';
+import { columnsIn, useRoom, useWide } from '@/ui/wide';
 
 const GAP = 4;
+const MOST = 1240;
 
 /** Todas las fotos abiertas en el estudio, para editarlas de una en una o en grupo. */
 export default function Photos() {
   const photos = useRecentPhotos();
   const copied = usePhotos((s) => s.copied);
   const { add, busy, error, route } = useAddPhotos();
-  const { width } = useWindowDimensions();
-  const cell = Math.floor((Math.min(width, MAX_WIDTH) - space.gutter * 2 - GAP * 2) / 3);
+  const wide = useWide();
+  const room = useRoom(MOST, true);
+  const cell = wide ? columnsIn(room, 150, GAP).cell : Math.floor((room - GAP * 2) / 3);
   const [chosen, setChosen] = useState<string[] | null>(null);
   const [saving, setSaving] = useState<PhotoDoc[] | null>(null);
   const [removing, setRemoving] = useState(false);
@@ -35,10 +39,11 @@ export default function Photos() {
 
   useEffect(() => clearPhotoProblem, []);
 
-  const open = async () => {
-    const next = route(await add());
+  const open = async (files?: File[]) => {
+    const next = route(await add(files));
     if (next && next !== '/photos') router.push(next);
   };
+  useDrop(photoStudio.available && !busy && !chosen ? (files) => void open(files) : null, 'Suelta aquí tus fotos');
   const paste = async () => {
     if (!copied) return;
     const { setEdit, setCover } = usePhotos.getState();
@@ -52,17 +57,33 @@ export default function Photos() {
     setNote(null);
   };
 
+  const addButton = (
+    <Button
+      label={busy ? `Abriendo ${Math.min(busy.done + 1, busy.total)} de ${busy.total}…` : 'Añadir fotos'}
+      icon="plus"
+      busy={!!busy}
+      disabled={!photoStudio.available}
+      onPress={() => void open()}
+      style={wide && { height: 40 }}
+    />
+  );
+
   return (
     <Screen
+      place="photos"
+      most={MOST}
       title={chosen ? plural(chosen.length, 'elegida', 'elegidas') : 'Tus fotos'}
       action={
-        photos.length > 0 ? (
-          <Tap onPress={() => setChosen(chosen ? null : [])} hitSlop={10} style={styles.action}>
-            <Text variant="label" tone="beam">
-              {chosen ? 'Listo' : 'Elegir'}
-            </Text>
-          </Tap>
-        ) : null
+        <>
+          {photos.length > 0 ? (
+            <Tap onPress={() => setChosen(chosen ? null : [])} hitSlop={10} style={styles.action}>
+              <Text variant="label" tone="beam">
+                {chosen ? 'Listo' : 'Elegir'}
+              </Text>
+            </Tap>
+          ) : null}
+          {wide && !chosen ? addButton : null}
+        </>
       }
       footer={
         chosen ? (
@@ -71,8 +92,8 @@ export default function Photos() {
             <Button label="Eliminar" kind="danger" style={styles.third} disabled={some.length === 0} onPress={() => setRemoving(true)} />
             <Button label="Guardar" style={styles.third} disabled={some.length === 0} onPress={() => setSaving(some)} />
           </View>
-        ) : (
-          <Button label={busy ? `Abriendo ${Math.min(busy.done + 1, busy.total)} de ${busy.total}…` : 'Añadir fotos'} icon="plus" busy={!!busy} disabled={!photoStudio.available} onPress={() => void open()} />
+        ) : wide ? null : (
+          addButton
         )
       }
     >
@@ -95,12 +116,12 @@ export default function Photos() {
           />
         ))}
       </View>
-      {photos.length === 0 && !busy ? <Text tone="dim">Elige una foto de tu galería. La original no se toca y nada sale de tu móvil.</Text> : null}
+      {photos.length === 0 && !busy ? <Text tone="dim">{wide ? 'Añade una foto o arrástrala hasta aquí.' : 'Elige una foto.'} La original no se toca y nada sale de tu dispositivo.</Text> : null}
       {saving ? <SaveSheet docs={saving} onClose={() => setSaving(null)} /> : null}
       <ConfirmSheet
         visible={removing}
         title={`¿Eliminar ${plural(some.length, 'foto', 'fotos')}?`}
-        message="Se borran las copias que guarda AutoCut y sus ajustes. Las originales de tu galería no se tocan."
+        message="Se borran las copias que guarda AutoCut y sus ajustes. Las originales no se tocan."
         action="Eliminar"
         onConfirm={() => {
           void usePhotos.getState().remove(some.map((p) => p.id));

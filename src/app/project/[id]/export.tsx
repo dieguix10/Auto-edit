@@ -27,12 +27,15 @@ import { router } from '@/ui/nav';
 import { NotFound } from '@/ui/NotFound';
 import { Notice } from '@/ui/Notice';
 import { Progress } from '@/ui/Progress';
-import { goBack, Screen } from '@/ui/Screen';
+import { ASIDE, goBack, Screen } from '@/ui/Screen';
 import { Section } from '@/ui/Section';
 import { Segmented } from '@/ui/Segmented';
 import { Text } from '@/ui/Text';
-import { color, MAX_WIDTH, radius, space } from '@/ui/theme';
+import { color, radius, space } from '@/ui/theme';
 import { useStayAwake } from '@/ui/useStayAwake';
+import { useRoom, useWide } from '@/ui/wide';
+
+const MOST = 1240;
 
 const QUALITIES: { value: Quality; label: string }[] = [
   { value: 'light', label: 'Ligera' },
@@ -55,7 +58,9 @@ export default function Export() {
   const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const task = useRef<AbortController | null>(null);
-  const { width: windowWidth } = useWindowDimensions();
+  const window = useWindowDimensions();
+  const wide = useWide();
+  const room = useRoom(MOST);
 
   useEffect(() => () => task.current?.abort(), []);
   const [fourK, setFourK] = useState(false);
@@ -78,8 +83,9 @@ export default function Export() {
   const cover = projectCover(project);
   const used = new Set(timeline.map((c) => c.mediaId));
   const sharp = project.media.some((m) => used.has(m.id) && Math.min(m.width, m.height) > 1440);
-  const inner = Math.min(windowWidth, MAX_WIDTH) - space.gutter * 2;
-  const frameWidth = Math.min(inner, 300 * aspectOf(format));
+  // En un ordenador la vista previa tiene su propia columna y se ve grande.
+  const [inner, tall] = wide ? [room - ASIDE, Math.min(680, window.height - 130)] : [room, 300];
+  const frameWidth = Math.min(inner, tall * aspectOf(format));
   const frame = { width: frameWidth, height: frameWidth / aspectOf(format) };
   const working = progress != null;
 
@@ -113,6 +119,17 @@ export default function Export() {
   return (
     <Screen
       title="Exportar"
+      most={MOST}
+      side={
+        <View style={styles.stage}>
+          {engine.canCompose ? (
+            <MontagePlayer clips={timeline} media={project.media} settings={project.settings} maxWidth={frame.width} maxHeight={frame.height} />
+          ) : (
+            <MediaThumb media={cover.media} time={cover.time} style={[frame, { borderRadius: radius.m }]} />
+          )}
+          {working ? <Playhead value={progress} width={frame.width} height={frame.height} /> : null}
+        </View>
+      }
       backdrop={<Backdrop media={cover.media} time={cover.time} />}
       onBack={() => {
         task.current?.abort();
@@ -126,15 +143,6 @@ export default function Export() {
         )
       }
     >
-      <View style={styles.stage}>
-        {engine.canCompose ? (
-          <MontagePlayer clips={timeline} media={project.media} settings={project.settings} maxWidth={frame.width} maxHeight={frame.height} />
-        ) : (
-          <MediaThumb media={cover.media} time={cover.time} style={[frame, { borderRadius: radius.m }]} />
-        )}
-        {working ? <Playhead value={progress} width={frame.width} height={frame.height} /> : null}
-      </View>
-
       {working ? (
         <Working value={progress} />
       ) : (

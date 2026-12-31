@@ -1,25 +1,55 @@
+import { useRef, type ReactNode } from 'react';
 import { View } from 'react-native';
 
 import { useRecentPhotos } from '@/data/photos';
 import { PhotoTile } from '@/features/photo/PhotoTile';
+import { useDrop } from '@/ui/drop';
 import { router } from '@/ui/nav';
 import { Notice } from '@/ui/Notice';
 import { space } from '@/ui/theme';
+import { columnsIn, useRoom, useWide } from '@/ui/wide';
 
 import { Options } from './Options';
-import { PHOTO_PAGES, PHOTO_STEPS } from './pages';
+import { WIDE } from './layout';
+import { PHOTO_PAGES, PHOTO_STEPS, type PhotoPage } from './pages';
 import { Wipe } from './Pictures';
 import { More, Shelf } from './Shelf';
 import { Stage } from './Stage';
 import { useStartPhotos } from './useStartPhotos';
+import { WideStage } from './WideStage';
 
-export function PhotoHome() {
+/** `top` va sobre los nombres, solo en un ordenador. */
+export function PhotoHome({ top }: { top?: ReactNode }) {
   const photos = useRecentPhotos();
   const { start, busy, error } = useStartPhotos();
+  const wide = useWide();
+  const room = useRoom(WIDE, true);
+  const tile = wide ? columnsIn(room, 130, space.m) : { count: 12, cell: 112 };
+  const page = useRef<PhotoPage>(PHOTO_PAGES[0]);
+  const how = (p: PhotoPage) => (p.look ? { look: p.look } : ({ step: 'auto' } as const));
+  useDrop(busy ? null : (files) => void start({ ...how(page.current), files }), 'Suelta aquí tus fotos');
+  const stage = {
+    pages: PHOTO_PAGES,
+    action: 'Elegir fotos',
+    busy,
+    picture: (p: PhotoPage, size: { width: number; height: number; active: boolean }) => <Wipe id={p.id} {...size} />,
+    onGo: (p: PhotoPage) => void start(how(p)),
+  };
   return (
     <>
       <View style={{ gap: space.l }}>
-        <Stage pages={PHOTO_PAGES} action="Elegir fotos" busy={busy} picture={(page, size) => <Wipe id={page.id} {...size} />} onGo={(page) => void start(page.look ? { look: page.look } : { step: 'auto' })} />
+        {wide ? (
+          <WideStage
+            {...stage}
+            top={top}
+            drop="o arrástralas hasta aquí"
+            onPage={(p) => {
+              page.current = p;
+            }}
+          />
+        ) : (
+          <Stage {...stage} />
+        )}
         {error ? (
           <View style={{ paddingHorizontal: space.gutter }}>
             <Notice kind="error">{error}</Notice>
@@ -29,8 +59,8 @@ export function PhotoHome() {
 
       {photos.length > 0 ? (
         <Shelf title="Tus fotos" aside={<More label="Ver todas las fotos" text="Ver todas" onPress={() => router.push('/photos')} />}>
-          {photos.slice(0, 12).map((p) => (
-            <PhotoTile key={p.id} doc={p} width={112} height={142} onPress={() => router.push(`/photo/${p.id}`)} />
+          {photos.slice(0, tile.count).map((p) => (
+            <PhotoTile key={p.id} doc={p} width={tile.cell} height={Math.round(tile.cell * 1.27)} onPress={() => router.push(`/photo/${p.id}`)} />
           ))}
         </Shelf>
       ) : null}

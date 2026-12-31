@@ -7,7 +7,9 @@ import { Icon, type IconName } from '@/ui/Icon';
 import { crossfade } from '@/ui/nav';
 import { Tap } from '@/ui/Tap';
 import { Text } from '@/ui/Text';
+import { Sidebar, type Place } from '@/ui/Sidebar';
 import { color, MAX_WIDTH } from '@/ui/theme';
+import { useWide } from '@/ui/wide';
 
 const TABS: Record<string, { label: string; icon: IconName }> = {
   index: { label: 'Inicio', icon: 'home' },
@@ -17,10 +19,11 @@ const TABS: Record<string, { label: string; icon: IconName }> = {
 
 export default function TabsLayout() {
   const insets = useSafeAreaInsets();
+  const wide = useWide();
   return (
     <Tabs
-      screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: color.bg } }}
-      tabBar={({ state, navigateToTab }) => (
+      screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: color.bg }, tabBarPosition: wide ? 'left' : 'bottom' }}
+      tabBar={({ state, navigateToTab }) => wide ? <Sidebar at={state.routes[state.index].name as Place} /> : (
         <View nativeID={TAB_BAR_ID} style={[styles.bar, { paddingBottom: Math.max(insets.bottom - 6, 8) }]} accessibilityRole="tablist">
           <View style={styles.inner}>
             {state.routes.map((route, i) => {

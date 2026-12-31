@@ -34,8 +34,12 @@ import { SignalStrip } from '@/ui/SignalStrip';
 import { Inset } from '@/ui/Strip';
 import { Sweep } from '@/ui/Sweep';
 import { Text } from '@/ui/Text';
+import { ASIDE } from '@/ui/Screen';
 import { color, MAX_WIDTH, radius, space } from '@/ui/theme';
 import { useStayAwake } from '@/ui/useStayAwake';
+import { useRoom, useWide } from '@/ui/wide';
+
+const MOST = 1240;
 
 export default function Processing() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -47,8 +51,12 @@ export default function Processing() {
 function Run({ project }: { project: Project }) {
   useStayAwake('montaje');
   const insets = useSafeAreaInsets();
-  const { width: windowWidth } = useWindowDimensions();
-  const width = Math.min(windowWidth, MAX_WIDTH) - space.gutter * 2;
+  const window = useWindowDimensions();
+  const wide = useWide();
+  const room = useRoom(MOST);
+  /** Lo que se mira y, en un ordenador, la columna de al lado. */
+  const [width, beside] = wide ? [room - ASIDE, ASIDE - space.gutter * 2] : [room, room];
+  const tall = wide ? Math.min(680, window.height - 230) : 420;
   const update = useProjects((s) => s.update);
 
   const listens = project.settings.captions != null && engine.speech != null;
@@ -100,57 +108,82 @@ function Run({ project }: { project: Project }) {
   const cover = done ? projectCover(project) : { media: current, time: current ? current.duration / 2 : 0 };
   const leave = () => (router.canGoBack() ? router.back() : router.replace(`/project/${project.id}/auto`));
 
+  const watching = done ? (
+    <Result project={project} width={width} height={tall} onAnother={another} />
+  ) : (
+    <>
+      <View style={[styles.watching, { width, height: Math.min(width * 0.6, tall), opacity: error ? 0.4 : 1 }]}>
+        <MediaThumb quiet media={current} time={current ? current.duration / 2 : 0} style={StyleSheet.absoluteFill} />
+        {error ? null : <Sweep scan />}
+        <StageLine stages={stages} />
+      </View>
+      <Text variant="display">{error ? 'No se ha podido montar' : 'Montando'}</Text>
+    </>
+  );
+  const report = (
+    <>
+      {error ? <Notice kind="error">{error}</Notice> : null}
+      <Section title={done ? 'Cómo se ha hecho' : 'Etapas'}>
+        <View style={{ gap: space.l }}>
+          {stages.map((s) => (
+            <StageRow key={s.id} stage={s} />
+          ))}
+        </View>
+      </Section>
+      {done ? (
+        <>
+          <StoryStrip project={project} />
+          <Selection project={project} width={beside} />
+        </>
+      ) : null}
+    </>
+  );
+  const actions = done ? (
+    <>
+      <Button label="Retocar" kind="secondary" style={styles.half} onPress={() => router.replace(`/project/${project.id}/editor`)} />
+      <Button label="Exportar" style={styles.half} onPress={() => router.replace(`/project/${project.id}/export`)} />
+    </>
+  ) : error ? (
+    <>
+      <Button label="Volver" kind="secondary" style={styles.half} onPress={leave} />
+      <Button label="Reintentar" style={styles.half} onPress={retry} />
+    </>
+  ) : (
+    <Button label="Cancelar" kind="secondary" style={styles.half} onPress={leave} />
+  );
+  const close = <IconButton icon="close" label={done ? 'Cerrar' : 'Cancelar'} onPress={done ? () => router.dismissTo('/') : leave} />;
+
+  if (wide) {
+    return (
+      <View style={{ flex: 1, backgroundColor: color.bg }}>
+        <Backdrop media={cover.media} time={cover.time} />
+        <View style={[styles.header, styles.wide, { height: 64 }]}>{close}</View>
+        <View style={[styles.wide, { flex: 1, flexDirection: 'row' }]}>
+          <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.content}>
+            <Inset value={space.gutter}>{watching}</Inset>
+          </ScrollView>
+          <View style={{ width: ASIDE }}>
+            <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.content}>
+              <Inset value={space.gutter}>{report}</Inset>
+            </ScrollView>
+            <View style={[styles.footer, { paddingBottom: space.xl, borderTopWidth: 0 }]}>{actions}</View>
+          </View>
+        </View>
+      </View>
+    );
+  }
+
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
       <Backdrop media={cover.media} time={cover.time} />
-      <View style={styles.header}>
-        <IconButton icon="close" label={done ? 'Cerrar' : 'Cancelar'} onPress={done ? () => router.dismissTo('/') : leave} />
-      </View>
+      <View style={styles.header}>{close}</View>
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <Inset value={space.gutter}>
-          {done ? (
-            <Result project={project} width={width} onAnother={another} />
-          ) : (
-            <>
-              <View style={[styles.watching, { width, height: width * 0.6, opacity: error ? 0.4 : 1 }]}>
-                <MediaThumb quiet media={current} time={current ? current.duration / 2 : 0} style={StyleSheet.absoluteFill} />
-                {error ? null : <Sweep scan />}
-                <StageLine stages={stages} />
-              </View>
-              <Text variant="display">{error ? 'No se ha podido montar' : 'Montando'}</Text>
-            </>
-          )}
-          {error ? <Notice kind="error">{error}</Notice> : null}
-          <Section title={done ? 'Cómo se ha hecho' : 'Etapas'}>
-            <View style={{ gap: space.l }}>
-              {stages.map((s) => (
-                <StageRow key={s.id} stage={s} />
-              ))}
-            </View>
-          </Section>
-          {done ? (
-            <>
-              <StoryStrip project={project} />
-              <Selection project={project} width={width} />
-            </>
-          ) : null}
+          {watching}
+          {report}
         </Inset>
       </ScrollView>
-      <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, space.l) }]}>
-        {done ? (
-          <>
-            <Button label="Retocar" kind="secondary" style={styles.half} onPress={() => router.replace(`/project/${project.id}/editor`)} />
-            <Button label="Exportar" style={styles.half} onPress={() => router.replace(`/project/${project.id}/export`)} />
-          </>
-        ) : error ? (
-          <>
-            <Button label="Volver" kind="secondary" style={styles.half} onPress={leave} />
-            <Button label="Reintentar" style={styles.half} onPress={retry} />
-          </>
-        ) : (
-          <Button label="Cancelar" kind="secondary" style={styles.half} onPress={leave} />
-        )}
-      </View>
+      <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, space.l) }]}>{actions}</View>
     </View>
   );
 }
@@ -198,7 +231,7 @@ function StageRow({ stage }: { stage: Stage }) {
   );
 }
 
-function Result({ project, width, onAnother }: { project: Project; width: number; onAnother: () => void }) {
+function Result({ project, width, height, onAnother }: { project: Project; width: number; height: number; onAnother: () => void }) {
   const player = useRef<PlayerHandle>(null);
   const [playing, setPlaying] = useState(false);
   const timeline = project.timeline ?? [];
@@ -212,7 +245,7 @@ function Result({ project, width, onAnother }: { project: Project; width: number
           media={project.media}
           settings={project.settings}
           maxWidth={width}
-          maxHeight={420}
+          maxHeight={height}
           onPlaying={setPlaying}
         />
         <Pressable
@@ -272,6 +305,7 @@ function Selection({ project, width }: { project: Project; width: number }) {
 const styles = StyleSheet.create({
   watching: { borderRadius: radius.l, overflow: 'hidden', backgroundColor: color.raised },
   line: { position: 'absolute', left: space.l, right: space.l, bottom: space.l, flexDirection: 'row', gap: 4 },
+  wide: { width: '100%', maxWidth: MOST, alignSelf: 'center' },
   root: { flex: 1, backgroundColor: color.bg, width: '100%', maxWidth: MAX_WIDTH, alignSelf: 'center' },
   header: { height: 52, paddingHorizontal: space.s, justifyContent: 'center' },
   content: { paddingHorizontal: space.gutter, paddingBottom: space.xl, gap: space.xl },
